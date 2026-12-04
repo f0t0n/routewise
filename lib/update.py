@@ -197,7 +197,9 @@ def within(path: Path, folder: Path) -> bool:
     `samefile`, so another letter case (macOS) or Unicode form is still the same folder; a path
     that does not exist yet, or a dangling link, counts by the folders that do."""
     real = Path(os.path.realpath(path))
-    return any(step.exists() and os.path.samefile(step, folder) for step in (real, *real.parents))
+    return any(
+        os.path.exists(step) and os.path.samefile(step, folder) for step in (real, *real.parents)
+    )
 
 
 def refuse(folder: Path, root: Path, kept: list[str]) -> None:

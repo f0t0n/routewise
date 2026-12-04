@@ -670,3 +670,23 @@ def test_a_failing_release_check_removes_the_new_folder(
     ):
         updater.download(VERSION, target)
     assert not target.exists()
+
+
+def test_a_dangling_link_into_the_folder_is_refused(tmp_path: Path):
+    root = tmp_path / "p"
+    folder = root / "routewise"
+    folder.mkdir(parents=True)
+    (root / "logs").symlink_to(folder / "not-yet")
+
+    with pytest.raises(updater.UpdateError, match="inside routewise/"):
+        updater.refuse(folder, root, ["logs/delegation-misses.jsonl"])
+
+
+def test_a_link_loop_on_a_kept_path_is_neither_refused_nor_an_error(tmp_path: Path):
+    root = tmp_path / "p"
+    folder = root / "routewise"
+    folder.mkdir(parents=True)
+    (root / "a").symlink_to(root / "b")
+    (root / "b").symlink_to(root / "a")
+
+    updater.refuse(folder, root, ["a/x"])

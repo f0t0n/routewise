@@ -98,7 +98,7 @@ Raised with the maintainer: a git submodule (`.git` file) now needs `--project .
 ## Checkpoint B: after Tasks 4–5
 
 - [x] `make check` green.
-- [ ] `reviewer` and `auditor` on Tasks 4–5 (S1, S2, S5). Findings fixed or answered under the stopping rule; record below.
+- [x] `reviewer` and `auditor` on Tasks 4–5 (S1, S2, S5). Findings fixed or answered under the stopping rule; record below.
 - [ ] Maintainer reviews before Phase 3.
 
 **Review record, round 1 (2026-12-04).**
@@ -157,6 +157,19 @@ Optional, all done:
 Nit 5, answered: a Ctrl-C before the recording block starts (during `refuse`) or after it ends (while "updated …" prints) gives a traceback, but nothing moves in either window.
 
 The Required fix gets one more round, scoped to `within()`.
+
+**Review record, round 4 (2026-12-04, `auditor`, scoped to `within()`).** No Critical or Required findings, so the review ends here under the stopping rule.
+
+Optional, done:
+- `os.path.exists` instead of `Path.exists`, which raises on EACCES in 3.11 but not in 3.14.
+- Tests for a dangling link into the folder (refused) and a link loop (neither refused nor an error).
+- The whole suite passes on Python 3.11.17 too (`uv run --isolated --python 3.11 --with pytest pytest`: 1368 passed).
+
+Nits, answered as known limits; nothing moves in any of them:
+- On Python 3.14, a link into `routewise/` under a folder the user cannot search is not resolved. The user cannot reach that file either.
+- A chain of about 500 links gives a `RecursionError` on 3.11, before anything moves; the kernel stops at 40.
+- Links can change between `refuse` and the swap. It is the user's own project.
+
 
 ## Task 6: docs
 
