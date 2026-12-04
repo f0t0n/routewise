@@ -21,9 +21,9 @@ Plan: [plan.md](plan.md). Spec: [SPEC.md](../SPEC.md), R15, criterion 20. `make 
 **Description:** New `uninstall` wrapper. `lib/install.py` builds one parser per command (description and examples, as ai-library's `COMMANDS`); `uninstall` runs today's `build_plan(root, True)`; `--check` is `install`'s only. Existing `--uninstall` tests move to `uninstall`. R1: `uninstall` is runtime (`.gitattributes` comment, `tests/conftest.py` `COPY`, `tests/test_release.py`).
 
 **Acceptance criteria:**
-- [ ] `routewise/uninstall` leaves exactly what `--uninstall` left (the moved tests, unchanged expectations).
-- [ ] `routewise/install --uninstall` and `routewise/uninstall --check` exit 2 as usage errors, writing nothing.
-- [ ] Each command's `--help` names its own prog and ends with its examples; the release archive holds `uninstall`.
+- [x] `routewise/uninstall` leaves exactly what `--uninstall` left (the moved tests, unchanged expectations).
+- [x] `routewise/install --uninstall` and `routewise/uninstall --check` exit 2 as usage errors, writing nothing.
+- [x] Each command's `--help` names its own prog and ends with its examples; the release archive holds `uninstall`.
 
 **Verification:** `uv run pytest tests/test_install.py tests/test_release.py tests/test_entry.py`; `make check`.
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Breaking:** `routewise/uninstall` replaces `routewise/install --uninstall`, which now exits 2 as a usage error (spec R15). It removes and keeps the same files as before. Each command has its own `--help`, with examples. `--check` stays on `install` only.
 - `routewise/install` and `routewise/bin/miss-log` are POSIX `sh` scripts that run through one shared `lib/run.sh`, as in ai-library (spec R15). It runs Python 3.11 or newer as `python3`, or, when `python3` is older, through [uv](https://docs.astral.sh/uv/) if you have it (uv may download a Python first, and says so). With neither, it exits 2 with a hint. Python now runs with `-E -s`, so `PYTHONPATH`, other `PYTHON*` variables and user site-packages can no longer replace a module routewise imports.
 
 ## 0.4.0 (2026-11-18)

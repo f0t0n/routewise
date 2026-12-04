@@ -1,4 +1,6 @@
-"""routewise/install: set up model routing and delegation in the project that holds this folder.
+"""routewise/install and routewise/uninstall: set up model routing and delegation in the
+project that holds this folder, or remove what install generated. lib/run.sh runs this file
+with the command first: `install.py <install|uninstall> [args]`.
 
 Writes the role agents for each harness, the delegation block in the instruction files
 (AGENTS.md by default), an `@AGENTS.md` import block in CLAUDE.md when Claude Code needs one
@@ -34,19 +36,29 @@ AGENTS_MD = "AGENTS.md"
 CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 CLAUDE_LOCAL = "CLAUDE.local.md"
 
-EXAMPLE = """\
+COMMANDS = {  # command: (what it does, examples)
+    "install": (
+        "Set up model routing and delegation (agents, instructions, miss log).",
+        """\
 examples:
-  routewise/install              set up, or update after editing routewise.toml
-  routewise/install --check      report drift and write nothing (exit 1 on drift)
-  routewise/install --uninstall  remove generated agents, the binding and the delegation
-                                 block; keeps routewise.toml and the miss log
+  routewise/install                 set up, or update after editing routewise.toml
+  routewise/install --check         report drift and write nothing (exit 1 on drift)
+  routewise/install --project DIR   set up DIR, the folder that holds routewise/ or is it
 
 first run writes routewise.toml (settings, approvals in [binding]); ROUTING-BINDING.md is
 rendered from it on every run. Fill in [binding], re-run, then commit what routewise wrote.
-"""
-
-
-COMMANDS = ("install",)
+""",
+    ),
+    "uninstall": (
+        "Remove what routewise/install generated: the agents, the binding and the routewise "
+        "blocks in the instruction files. Keeps routewise.toml and the miss log.",
+        """\
+examples:
+  routewise/uninstall                 uninstall from the folder that holds routewise/
+  routewise/uninstall --project DIR   uninstall from DIR instead
+""",
+    ),
+}
 
 
 class Fail(Exception):
@@ -515,11 +527,13 @@ def report(plan: Plan, writes: list[Path], removes: list[Path], verb: str) -> st
     return "\n".join((lines or ["routewise: nothing to change"]) + plan.notes)
 
 
-def parser() -> argparse.ArgumentParser:
+def parser(command: str) -> argparse.ArgumentParser:
+    """`command`'s command line: `--project`, `--help`, and `--check` for install."""
+    description, examples = COMMANDS[command]
     ap = argparse.ArgumentParser(
-        prog="routewise/install",
-        description="Set up model routing and delegation (agents, instructions, miss log).",
-        epilog=EXAMPLE,
+        prog=f"routewise/{command}",
+        description=description,
+        epilog=examples,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument(
@@ -528,22 +542,21 @@ def parser() -> argparse.ArgumentParser:
         default=HOME.parent,
         help="project root (default: the folder that holds routewise/)",
     )
-    mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="report drift, write nothing")
-    mode.add_argument("--uninstall", action="store_true", help="remove what install generated")
+    if command == "install":
+        ap.add_argument("--check", action="store_true", help="report drift, write nothing")
     return ap
 
 
-def run(args: argparse.Namespace) -> tuple[int, str]:
+def run(args: argparse.Namespace, command: str) -> tuple[int, str]:
     root = Path(os.path.abspath(args.project))
     if not root.is_dir():
         raise Fail(f"{root} is not a folder")
     holds(root, HOME)
     not_a_repo(root, HOME)
     plain_name(HOME)
-    plan = build_plan(root, args.uninstall)
+    plan = build_plan(root, command == "uninstall")
     writes, removes = changed(plan)
-    if args.check:
+    if getattr(args, "check", False):
         return (1 if writes or removes else 0), report(plan, writes, removes, "drift")
     apply(plan, writes, removes)
     return 0, report(plan, writes, removes, "write")
@@ -552,11 +565,11 @@ def run(args: argparse.Namespace) -> tuple[int, str]:
 def main(argv: list[str], command: str) -> int:
     """Run `command` with `argv` (lib/run.sh passes the command first); return the exit code."""
     if command not in COMMANDS:
-        print(f"routewise: unknown command {command!r}; run install", file=sys.stderr)
+        print(f"routewise: unknown command {command!r}; run install or uninstall", file=sys.stderr)
         return 2
-    args = parser().parse_args(argv)
+    args = parser(command).parse_args(argv)
     try:
-        code, out = run(args)
+        code, out = run(args, command)
     except (Fail, RoleError, SettingsError, PathError) as err:
         print(f"routewise: {err}", file=sys.stderr)
         return 2

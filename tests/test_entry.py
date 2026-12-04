@@ -31,6 +31,7 @@ RECORDING = '#!/bin/sh\n[ "$3" = -c ] && exit 0\nprintf "%s\\n" "$@" > "$0.args"
 # and the name its --help shows
 ENTRIES = {
     "install": ("install.py", ["install"], "routewise/install"),
+    "uninstall": ("install.py", ["uninstall"], "routewise/uninstall"),
     "bin/miss-log": ("miss_log.py", [], "miss-log"),
 }
 
@@ -86,7 +87,7 @@ def test_help_works_under_each_posix_shell(
 
 
 @pytest.mark.parametrize("shell", SHELLS)
-def test_install_check_and_miss_log_run_under_each_posix_shell(
+def test_install_check_miss_log_and_uninstall_run_under_each_posix_shell(
     shell: list[str], project: Path, tmp_path: Path
 ) -> None:
     home = tmp_path / "home"
@@ -95,12 +96,16 @@ def test_install_check_and_miss_log_run_under_each_posix_shell(
     installed = run(folder / "install", home=home, shell=shell, cwd=project)
     checked = run(folder / "install", "--check", home=home, shell=shell, cwd=project)
     report = run(folder / "bin/miss-log", "report", home=home, shell=shell, cwd=project)
+    removed = run(folder / "uninstall", home=home, shell=shell, cwd=project)
 
     assert installed.returncode == 0, installed.stderr
     assert (project / "routewise.toml").is_file()
     assert checked.returncode == 0, checked.stdout + checked.stderr
     assert report.returncode == 0, report.stderr
     assert "misses: 0" in report.stdout
+    assert removed.returncode == 0, removed.stderr
+    assert not (project / "AGENTS.md").exists()
+    assert (project / "routewise.toml").is_file()
 
 
 @pytest.mark.parametrize("entry", ENTRIES)

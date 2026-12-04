@@ -83,7 +83,7 @@ def test_keeps_existing_instructions_and_uninstall_restores_them(project: Path):
     text = (project / "AGENTS.md").read_text()
     assert text.startswith("# My project\n\nKeep this.\n\n<!-- routewise:start")
 
-    result = run(project, "install", "--uninstall")
+    result = run(project, "uninstall")
     assert result.returncode == 0, result.stderr
     assert (project / "AGENTS.md").read_text() == "# My project\n\nKeep this.\n"
     assert list((project / ".claude" / "agents").iterdir()) == []
@@ -187,7 +187,7 @@ def test_a_lone_start_marker_is_refused_and_the_text_kept(project: Path, name: s
     (project / name).write_text(text)
 
     first = run(project, "install")
-    second = run(project, "install", "--uninstall")
+    second = run(project, "uninstall")
 
     assert (first.returncode, second.returncode) == (2, 2)
     assert "fix the markers by hand" in first.stderr
@@ -217,7 +217,7 @@ def test_check_without_settings_reports_drift(project: Path):
 def test_uninstall_removes_an_agents_md_it_created_and_check_sees_drift(project: Path):
     run(project, "install")
 
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
 
     assert not (project / "AGENTS.md").exists()
     assert run(project, "install", "--check").returncode == 1
@@ -230,7 +230,7 @@ def test_a_renamed_copy_of_a_generated_agent_is_kept(project: Path):
     copy.write_text((agents / "reviewer.md").read_text().replace("name: reviewer", "name: strict"))
 
     run(project, "install")
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
 
     assert copy.exists()
 
@@ -290,7 +290,7 @@ def test_crlf_instructions_keep_their_line_ends(project: Path):
         assert b"routewise:start" in data
         assert b"\n" not in data.replace(b"\r\n", b"")
 
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     for name in ("AGENTS.md", "CLAUDE.md"):
         assert (project / name).read_bytes() == b"# Mine\r\n\r\nKeep.\r\n"
 
@@ -315,7 +315,7 @@ def test_uninstall_keeps_a_symlinked_claude_md_and_cleans_its_target(project: Pa
     assert set_up.returncode == 0, set_up.stderr
     assert (project / "AGENTS.md").read_text().count("routewise:start") == 1
 
-    result = run(project, "install", "--uninstall")
+    result = run(project, "uninstall")
 
     assert result.returncode == 0, result.stderr
     assert (project / "CLAUDE.md").is_symlink()
@@ -406,7 +406,7 @@ def test_claude_md_present_gets_an_import_block(project: Path):
     assert "drift CLAUDE.md" in check.stdout
 
     run(project, "install")
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert (project / "CLAUDE.md").read_text() == "# Mine\n"
     assert not (project / "AGENTS.md").exists()
 
@@ -421,7 +421,7 @@ def test_claude_md_that_already_imports_agents_md_is_left_alone(project: Path, l
     assert result.returncode == 0, result.stderr
     assert (project / "CLAUDE.md").read_text() == text
     assert run(project, "install", "--check").returncode == 0
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert (project / "CLAUDE.md").read_text() == text
 
 
@@ -457,7 +457,7 @@ def test_dot_claude_claude_md_imports_from_its_own_folder(project: Path):
     assert nested.read_text() == "# Mine\n\n" + import_block("@../AGENTS.md")
     assert not (project / "CLAUDE.md").exists()
     assert run(project, "install", "--check").returncode == 0
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert nested.read_text() == "# Mine\n"
 
 
@@ -486,7 +486,7 @@ def test_claude_local_md_alone_is_not_touched_and_a_note_is_printed(project: Pat
         assert "note: CLAUDE.local.md stops Claude Code from reading AGENTS.md" in out
         assert "claude-md-and-agents-md" in out
     assert check.returncode == 0
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert local.read_text() == "# Personal\n"
 
 
@@ -498,7 +498,7 @@ def test_claude_md_import_creates_claude_md_and_uninstall_removes_it(project: Pa
     assert result.returncode == 0, result.stderr
     assert (project / "CLAUDE.md").read_text() == import_block()
     assert run(project, "install", "--check").returncode == 0
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert not (project / "CLAUDE.md").exists()
     assert not (project / "AGENTS.md").exists()
 
@@ -526,7 +526,7 @@ def test_claude_md_none_leaves_claude_md_alone(project: Path):
     assert "## Delegation" in (project / "AGENTS.md").read_text()
     assert check.returncode == 0
     assert "note: CLAUDE.md stops Claude Code from reading AGENTS.md" in check.stdout
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert (project / "CLAUDE.md").read_text() == "# Mine\n"
 
 
@@ -536,7 +536,7 @@ def test_switching_to_none_keeps_the_import_and_uninstall_still_removes_it(proje
     set_config(project, 'claude_md = "auto"', 'claude_md = "none"')
 
     assert run(project, "install", "--check").returncode == 0
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
 
     assert (project / "CLAUDE.md").read_text() == "# Mine\n"
 
@@ -573,7 +573,7 @@ def test_a_claude_file_above_the_project_is_warned_about(project: Path, tmp_path
     imported = run(project, "install")
     assert "warning:" not in imported.stdout
     assert above.read_text() == "# Parent\n"
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert not (project / "CLAUDE.md").exists()
 
 
@@ -598,7 +598,7 @@ def test_installs_on_the_routewise_folder_itself(project: Path):
     assert again.stdout.strip() == "routewise: nothing to change"
     assert run(project, "install", "--project", str(home), "--check").returncode == 0
 
-    run(project, "install", "--project", str(home), "--uninstall")
+    run(project, "uninstall", "--project", str(home))
     assert list((home / ".claude" / "agents").iterdir()) == []
     assert not (home / "AGENTS.md").exists()
 
@@ -692,16 +692,16 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 @pytest.mark.parametrize(
     "args",
-    [(), ("--project", "."), ("--check",), ("--uninstall",)],
+    [("install",), ("install", "--project", "."), ("install", "--check"), ("uninstall",)],
     ids=["default", "explicit-project", "check", "uninstall"],
 )
 def test_a_vendored_copy_refuses_a_routewise_repo(project: Path, args: tuple[str, ...]):
     repo = make_repo(project)
     before = snapshot(repo)
-    if args[:1] == ("--project",):
-        args = ("--project", str(repo))
+    if args[1:2] == ("--project",):
+        args = (args[0], "--project", str(repo))
 
-    result = run(repo, "install", *args)
+    result = run(repo, *args)
 
     assert result.returncode == 2, result.stdout
     assert result.stderr.startswith(f"routewise: {repo} ")
@@ -1022,7 +1022,7 @@ def test_stand_ins_drift_removal_and_uninstall(project: Path):
     assert not (agents / "security-auditor.md").exists()
     assert (agents / "code-reviewer.md").read_text().endswith("approve or request changes.\n")
 
-    run(project, "install", "--uninstall")
+    run(project, "uninstall")
     assert not (agents / "code-reviewer.md").exists()
 
 
@@ -1301,7 +1301,7 @@ def test_uninstall_keeps_a_binding_routewise_did_not_write(project: Path):
     run(project, "install")
     (project / BINDING).write_text(OLD_BINDING)
 
-    result = run(project, "install", "--uninstall")
+    result = run(project, "uninstall")
 
     assert result.returncode == 0, result.stderr
     assert (project / BINDING).read_text() == OLD_BINDING
@@ -1344,7 +1344,7 @@ def test_a_symlinked_binding_is_never_replaced(project: Path, kind: str):
     path.symlink_to(target.name)
 
     result = run(project, "install")
-    kept = run(project, "install", "--uninstall")
+    kept = run(project, "uninstall")
 
     assert result.returncode == 2
     assert "is a symlink" in result.stderr
@@ -1376,3 +1376,41 @@ def test_the_binding_shows_tier_overrides(project: Path):
     run(project, "install")
 
     assert "Claude Code: `fast` → `claude-haiku-5-5`, " in (project / BINDING).read_text()
+
+
+def test_install_no_longer_takes_uninstall(project: Path):
+    run(project, "install")
+    before = snapshot(project)
+
+    result = run(project, "install", "--uninstall")
+
+    assert result.returncode == 2
+    assert "unrecognized arguments: --uninstall" in result.stderr
+    assert snapshot(project) == before
+
+
+def test_uninstall_takes_no_check(project: Path):
+    run(project, "install")
+    before = snapshot(project)
+
+    result = run(project, "uninstall", "--check")
+
+    assert result.returncode == 2
+    assert "unrecognized arguments: --check" in result.stderr
+    assert snapshot(project) == before
+
+
+@pytest.mark.parametrize(
+    ("command", "example"),
+    [
+        ("install", "routewise/install --check"),
+        ("uninstall", "routewise/uninstall --project DIR"),
+    ],
+)
+def test_each_command_has_its_own_help(project: Path, command: str, example: str):
+    result = run(project, command, "--help")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(f"usage: routewise/{command} ")
+    assert example in result.stdout
+    assert "--uninstall" not in result.stdout
