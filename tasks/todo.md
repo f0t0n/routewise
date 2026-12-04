@@ -182,11 +182,13 @@ The manual says the same: "Protocols denied by --proto are not overridden by [--
 **Description:** README: the guarded install line (its `curl` gains `--proto =https --proto-redir =https`, as `update`'s does), failure notes (`rmdir`, `rm -r`, `File exists`), the `git archive` local-clone line, the `uv` fallback, "Updating" as `routewise/update <version>` with rollback notes and the one-time note for 0.4.x and older, the command table with `uninstall`, the stand-ins section and "Safety" (`.git` refusal). ADOPT.md step 1 (uv). CHANGELOG `## Unreleased` lines. SPEC fold-in: Objective item 5, Tech Stack (POSIX `sh`), Commands, Project Structure, Safety rule S9's home check. `tests/test_release.py`: every `routewise/update X.Y.Z` in the README equals `version`, and the install line holds the `[ -f routewise/install ]` guard.
 
 **Acceptance criteria:**
-- [ ] No `--uninstall` and no `rm -rf routewise` chain left outside CHANGELOG history and the one-time 0.4.x note.
-- [ ] The R4 test checks the update example's version and the guard.
-- [ ] `make check` green; `make self` writes nothing.
+- [x] No `--uninstall` and no `rm -rf routewise` chain left outside CHANGELOG history and the one-time 0.4.x note.
+- [x] The R4 test checks the update example's version and the guard.
+- [x] `make check` green; `make self` writes nothing.
 
 **Verification:** `uv run pytest tests/test_release.py`; `rg -n -- '--uninstall' README.md ADOPT.md SPEC.md lib`; `make check`.
+
+**Done:** README, ADOPT.md, CHANGELOG and the SPEC fold-in edited; three tests in `tests/test_release.py` (https-only flags and guard, update example at the current version, no `--uninstall` in shipped docs). SPEC.md keeps `--uninstall` only in the records of earlier releases (R4–R14, their criteria, R15's own text). `make check`: 1371 passed, 1 skipped; self-install no drift.
 
 **Dependencies:** Task 5. **Files:** `README.md`, `ADOPT.md`, `CHANGELOG.md`, `SPEC.md`, `tests/test_release.py`. **Scope:** M.
 

@@ -21,7 +21,7 @@ What it must do:
 2. **Delegation block.** Write the fragment (`templates/fragment-dev.md` or `fragment-assistant.md`) between `routewise:start` and `routewise:end` markers in each instruction file (default `AGENTS.md`).
 3. **Claude Code bridge.** Per `claude_md` (`auto`, `import`, `none`), keep a routewise block holding an `@AGENTS.md` import in `CLAUDE.md`, or `@../AGENTS.md` in `.claude/CLAUDE.md`, so Claude Code reads `AGENTS.md`; note a lone `CLAUDE.local.md` and warn about CLAUDE files above the project. Verified live on Claude Code 2.1.325 (rules spec section 13).
 4. **First run.** Write `routewise.toml` (settings and, in `[binding]`, the approvals) and an empty miss log, never overwriting them later. `ROUTING-BINDING.md` (rules spec section 9) is rendered on every run from them (R14; until 0.3.0 it was written on the first run only).
-5. **Drift and removal.** `--check` reports what a run would change and writes nothing; `--uninstall` removes generated agents, the generated binding (R14) and every routewise block, keeping settings and miss log.
+5. **Drift and removal.** `--check` reports what a run would change and writes nothing; `routewise/uninstall` (`--uninstall` before 0.5.0, R15) removes generated agents, the generated binding (R14) and every routewise block, keeping settings and miss log.
 6. **Miss log.** `bin/miss-log add` appends one validated JSON line per wrong or redone delegated result, stamping time, tier and effort itself; `report` summarises by role, tier and effort.
 7. **R1: Clean release archive.** A release archive (GitHub's "Source code" download for a tag, or `git archive`) holds only the runtime files: `install`, `bin/`, `lib/`, `roles/`, `harness.toml`, `templates/`, `spec/`, `README.md`, `ADOPT.md`, `LICENSE`, `CHANGELOG.md`. Every development file is marked `export-ignore` in `.gitattributes`. The README recommends installing from a release archive; a submodule or subtree still works but carries the development files, and `AGENTS.md` keeps a guard for agents in a host project.
 8. **R2: routewise on its own repo.** The installer also accepts the routewise folder itself as the project root, so this repo runs `./install --project .` (`make self`) on itself: its own `routewise.toml`, `ROUTING-BINDING.md`, `.claude/agents/`, miss log and a delegation block in this repo's `AGENTS.md`, with paths spelled from the repo root (`bin/miss-log`). `make check` runs `./install --project . --check`, so a change to roles, templates or `harness.toml` that is not re-installed fails the pre-commit hook.
@@ -144,7 +144,8 @@ Every request to change this repo, from a typo to a new harness, goes through th
 ## Tech Stack
 
 - Python 3.11+ standard library only at run time (`tomllib`, `argparse`, `dataclasses`, `pathlib`). No third-party runtime dependency, no YAML library: role frontmatter is parsed by a strict line parser.
-- `bash` entry points (`install`, `bin/miss-log`) that check the Python version and run `python3 -B lib/<module>.py`.
+- POSIX `sh` entry points (`install`, `uninstall`, `update`, `bin/miss-log`) that call `lib/run.sh`, which runs `python3 -E -s -S -B lib/<module>.py` when `python3` is 3.11+, else the same through `uv run` (R15).
+- `curl` and `tar` for `routewise/update` (R15).
 - Development only: `uv`, `pytest` (pinned in `uv.lock`), `ruff`, `pyright`, `shellcheck`, `gitleaks`; the agent-skills plugin for the workflow.
 
 ## Commands
@@ -160,7 +161,7 @@ uv run pytest tests/test_install.py -k claude_md   # one area
 make fmt                      # ruff format + ruff check --fix
 make hooks                    # once per clone: use .githooks/pre-commit
 make self                     # ./install --project . : re-install routewise on this repo (R2)
-                              # never a bare ./install here: its default project is the folder above
+                              # a bare ./install here is refused (R15): its default project would be the folder above
 git archive --format=tar HEAD | tar -t   # what a release archive ships (R1)
 ```
 
@@ -169,8 +170,9 @@ Tool commands, run from a project that holds `routewise/`:
 ```sh
 routewise/install                 # set up or update
 routewise/install --check         # exit 1 on drift, write nothing
-routewise/install --uninstall
+routewise/uninstall               # remove what routewise wrote; keep routewise.toml and the miss log
 routewise/install --project PATH  # PATH must hold this routewise/ folder, or be it
+routewise/update X.Y.Z            # replace routewise/ with release vX.Y.Z and install it; rolls back on failure
 routewise/bin/miss-log add --mode dev --role reviewer --task review --what "missed a None check"
 routewise/bin/miss-log report
 ```
@@ -181,8 +183,11 @@ Exit codes for both tools: `0` done (or no drift), `1` drift (`--check` only), `
 
 ```
 Runtime (shipped in the release archive):
-install, bin/miss-log  → bash entry points (version check, then python3 -B)
-lib/install.py         → plan and apply an install, check or uninstall
+install, uninstall,    → POSIX sh entry points, each a call to lib/run.sh
+update, bin/miss-log
+lib/run.sh             → find Python 3.11+ (python3, else uv) and run the module (R15)
+lib/install.py         → plan and apply an install, check or uninstall; dispatch update
+lib/update.py          → routewise/update: download, swap, install, roll back (R15)
 lib/block.py           → the marker-delimited block inside an instruction file
 lib/roles.py           → parse neutral roles, render per-harness agent files
 lib/settings.py        → parse and validate routewise.toml
@@ -229,7 +234,7 @@ def plan_block(plan: Plan, path: Path, body: str | None, linked: bool) -> None:
 
 - `pytest` under `tests/`, one file per module (`test_block.py`, `test_roles.py`, `test_settings.py`, `test_privacy.py`, `test_miss_log.py`) plus `test_install.py` for end-to-end runs.
 - End-to-end tests use the `project` fixture: a temporary project with a copy of `routewise/` inside, driven through the real `install` and `bin/miss-log` scripts as subprocesses. Assert on files, stdout, stderr and exit codes.
-- Test-first for every behaviour change and bug fix. Each safety rule below has at least one test that fails if it is broken; each `claude_md` case is covered for install, `--check` and `--uninstall`.
+- Test-first for every behaviour change and bug fix. Each safety rule below has at least one test that fails if it is broken; each `claude_md` case is covered for install, `--check` and uninstall.
 - One version: a test checks that the README install block names the version in `pyproject.toml` (R4).
 - One list of runtime files: a test checks that the files a release archive ships (tracked files without `export-ignore`) equal the runtime set that `conftest.py` copies into test projects (R1).
 - Self-install (R2) is tested on a temporary copy, never by writing into this repo from a test.
@@ -246,7 +251,7 @@ def plan_block(plan: Plan, path: Path, body: str | None, linked: bool) -> None:
 - **S6 Read-only roles.** Role files may hold only `name`, `description`, `tools`, `tier`, `effort`, and `skills` (R8: names checked against a strict pattern; a skill never adds a tool); tools come from an allowlist of each harness's read, search, shell and web tools, never a write or edit tool (a shell can still change files; roles that have one are told to run only commands that read); a setting cannot inject frontmatter.
 - **S7 Private miss log.** `miss-log` refuses clear leaks (addresses, also without a dot in the domain; URLs, also without a scheme; IPs, UUIDs, home paths, tokens, card numbers; R5) and never follows a symlinked log.
 - **S8 Personal files.** `CLAUDE.local.md` and files above the project are never written.
-- **S9 The project holds routewise.** The project root must hold the routewise folder directly or be it (R2); any other root is refused, so generated files never hold absolute paths. The home folder and every folder above it are never a project, even with routewise at `~/routewise`: agents and `CLAUDE.md` there are global. A routewise folder that is a symlink is never its own project, since its files belong to every project that links to it (both found in review). A vendored copy never installs into a folder that is itself a routewise repo (R12).
+- **S9 The project holds routewise.** The project root must hold the routewise folder directly or be it (R2); any other root is refused, so generated files never hold absolute paths. The home folder and every folder above it are never a project, even with routewise at `~/routewise`: agents and `CLAUDE.md` there are global. The home folder is `$HOME`, the account's home and, under `sudo`, the invoking user's, compared as files (R15). Without `--project`, a routewise folder that holds `.git` is refused: it is a clone, and the folder above it is not a project (R15). A routewise folder that is a symlink is never its own project, since its files belong to every project that links to it (both found in review). A vendored copy never installs into a folder that is itself a routewise repo (R12).
 
 ## Boundaries
 
@@ -258,7 +263,7 @@ def plan_block(plan: Plan, path: Path, body: str | None, linked: bool) -> None:
 
 1. `make check` passes on a clean clone after `uv sync`, including `./install --project . --check` on this repo.
 2. On an empty project, `routewise/install` writes exactly `routewise.toml`, `ROUTING-BINDING.md` (generated, with the marker), the miss log, six files in `.claude/agents/` (five before R13) and `AGENTS.md`; a second run prints `routewise: nothing to change` and `--check` exits 0.
-3. `--uninstall` after install leaves only the files the user owns plus `routewise.toml` and the miss log (`ROUTING-BINDING.md` until 0.3.0); files the user had before are byte-identical to before.
+3. `routewise/uninstall` (`--uninstall` before 0.5.0) after install leaves only the files the user owns plus `routewise.toml` and the miss log (`ROUTING-BINDING.md` until 0.3.0); files the user had before are byte-identical to before.
 4. Every safety rule S1–S9 has a named test that fails when the rule is removed.
 5. `git archive HEAD` lists exactly the runtime files of R1, and a test fails if a tracked file is neither runtime nor `export-ignore`.
 6. This repo's `AGENTS.md` holds routewise's own delegation block with `bin/miss-log` paths, and changing a role without re-running `make self` makes `make check` fail.

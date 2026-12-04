@@ -2,7 +2,7 @@
 
 The person asked you to adopt routewise in this project. Follow these steps in order. Do not edit files under `routewise/`, and do not edit generated files by hand: the installer owns them.
 
-1. **Check the place.** `routewise/` must be at the project root. Run `python3 --version` (3.11 or newer is needed). If either fails, stop and say what is missing.
+1. **Check the place.** `routewise/` must be at the project root. Run `python3 --version`: 3.11 or newer is needed, or else `uv` on the `PATH` (`uv --version`), which routewise then uses to run itself. If `routewise/` is missing, or neither Python 3.11+ nor `uv` is there, stop and say what is missing.
 2. **Ask the person, in one message,** and wait for the answers:
    - Which harnesses: Claude Code, Antigravity CLI, or both?
    - Is this agent a developer of the project (`dev`) or a user-facing assistant (`assistant`, which may delegate only web-page reading, and a judge when the person asks)?

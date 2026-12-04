@@ -14,7 +14,8 @@ Supported harnesses: Claude Code (`cc`) and Antigravity CLI (`agy`; its agents f
 
 ## Requirements
 
-- Python 3.11 or newer (standard library only) and `bash`.
+- Python 3.11 or newer as `python3` (standard library only), or [uv](https://docs.astral.sh/uv/): when `python3` is missing or older, routewise runs itself with `uv run`, which may download a Python.
+- A POSIX `sh` (the entry scripts are plain `sh`), and `curl` and `tar` for the download and for `routewise/update`.
 
 ## Install into a project
 
@@ -22,12 +23,12 @@ From the project root, for a first install (it stops if `routewise/` already exi
 
 ```sh
 v=0.4.0
-mkdir routewise && curl -fsSL "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise && routewise/install
+mkdir routewise && curl -fsSL --proto =https --proto-redir =https "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise && [ -f routewise/install ] && routewise/install
 ```
 
-If the download fails, delete the empty `routewise/` folder it leaves before you try again. The first run writes `routewise.toml`: review it, fill in its `[binding]` table (who approved and when, and the first miss-log review date), re-run `routewise/install`, commit, and open a new agent session. The same, in detail and with alternatives:
+If the download fails, the chain stops before running anything: delete what it left (`rmdir routewise` when it is empty, else `rm -r routewise`) and try again. `mkdir: routewise: File exists` means routewise is already installed: use [`routewise/update`](#updating). From a local clone of this repo, `mkdir routewise && git -C /path/to/routewise archive --format=tar.gz "v$v" | tar -xz -C routewise && [ -f routewise/install ] && routewise/install` does the same without the network. The first run writes `routewise.toml`: review it, fill in its `[binding]` table (who approved and when, and the first miss-log review date), re-run `routewise/install`, commit, and open a new agent session. The same, in detail and with alternatives:
 
-1. Put a release into the project root as `routewise/`: the block above does it from the release's "Source code" archive, or unpack that archive yourself, or run `git archive` on a tag. The archive holds only what a project needs: `install`, `bin/`, `lib/`, `roles/`, `harness.toml`, `templates/`, `spec/` and the docs. A git submodule or subtree works too, but brings this repo's development files (tests, `SPEC.md`, `AGENTS.md`, its own agents); make sure your test runner and linters skip `routewise/`.
+1. Put a release into the project root as `routewise/`: the block above does it from the release's "Source code" archive, or unpack that archive yourself, or run `git archive` on a tag. The archive holds only what a project needs: `install`, `bin/`, `lib/`, `roles/`, `harness.toml`, `templates/`, `spec/` and the docs. A git submodule or subtree works too, but brings this repo's development files (tests, `SPEC.md`, `AGENTS.md`, its own agents); make sure your test runner and linters skip `routewise/`. A submodule checkout holds a `.git` file, so routewise takes it for a clone of its own repo and asks for the project: run `routewise/install --project .` (and the same for `uninstall` and `bin/miss-log`), and update it with git, not `routewise/update`.
 2. From the project root, run:
 
    ```sh
@@ -67,7 +68,7 @@ Or tell your agent: *"Adopt routewise: follow routewise/ADOPT.md."* It asks the 
 ```sh
 routewise/install            # after editing routewise.toml, or after updating routewise/
 routewise/install --check    # exit 1 if generated files drifted (use in CI or a pre-commit hook)
-routewise/install --uninstall  # keeps routewise.toml and the miss log
+routewise/uninstall          # removes what routewise wrote; keeps routewise.toml and the miss log
 routewise/bin/miss-log add --mode dev --role reviewer --task review --what "missed a None check"
 routewise/bin/miss-log report
 ```
@@ -125,26 +126,34 @@ reviewer = ["code-reviewer"]
 auditor = ["security-auditor"]
 ```
 
-routewise then also writes `code-reviewer.md` and `security-auditor.md` (copies of the roles under those names), and the delegation block tells the session to start them instead of the plugin's `agent-skills:` agents, which Claude Code still lists. Stand-ins are generated files like the roles, so `--check` and `--uninstall` cover them; an agent file of that name that routewise did not write stops the run, so rename or remove your own first. Stand-ins pair with the `dev` block (`fragment = "dev"`): the assistant block does not name them. Leave stand-ins off where you do not use `/ship`, so the session does not see two agents for the same job.
+routewise then also writes `code-reviewer.md` and `security-auditor.md` (copies of the roles under those names), and the delegation block tells the session to start them instead of the plugin's `agent-skills:` agents, which Claude Code still lists. Stand-ins are generated files like the roles, so `--check` and `routewise/uninstall` cover them; an agent file of that name that routewise did not write stops the run, so rename or remove your own first. Stand-ins pair with the `dev` block (`fragment = "dev"`): the assistant block does not name them. Leave stand-ins off where you do not use `/ship`, so the session does not see two agents for the same job.
 
 ## Updating
 
-Replace the `routewise/` folder with a newer release and run `routewise/install`. From the project root (the old folder is replaced only after the download succeeded):
+From the project root, with the release you want:
+
+```sh
+routewise/update 0.4.0
+```
+
+`update` downloads that release into `routewise.new/`, moves the current folder aside to `routewise.old/`, puts the new one in its place and runs its `routewise/install`. If any step fails, or you press Ctrl-C, the previous folder comes back and the message says what happened; a download that fails changes nothing. Afterwards `routewise.old/` is deleted. It refuses to start, and says why, when `routewise/` is a clone of this repo or a symlink, when `routewise.toml` keeps the miss log or an instruction file inside `routewise/` (update would replace it), or when a `routewise.new/` or `routewise.old/` is left from an update that stopped. It needs no token: the repo is public.
+
+**From 0.4.x or older:** those releases have no `update`; replace the folder once by hand, from the project root (set `v` to the release you want):
 
 ```sh
 v=0.4.0
-mkdir routewise.new && curl -fsSL "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise.new && rm -rf routewise && mv routewise.new routewise && routewise/install
+mkdir routewise.new && curl -fsSL --proto =https --proto-redir =https "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise.new && [ -f routewise.new/install ] && rm -rf routewise && mv routewise.new routewise && routewise/install
 ```
 
-Set `v` to the release you want. Project choices live outside `routewise/`, in `routewise.toml`, so nothing is lost; `ROUTING-BINDING.md` is rendered again from it, with any new role. When a release ships a newer rules spec, the binding says "approval pending" until you set `approved_rules_version` in `[binding]`.
+Project choices live outside `routewise/`, in `routewise.toml`, so nothing is lost; `ROUTING-BINDING.md` is rendered again from it, with any new role. When a release ships a newer rules spec, the binding says "approval pending" until you set `approved_rules_version` in `[binding]`. To remove routewise from a project, run `routewise/uninstall`, then delete `routewise/`; `routewise.toml` and the miss log stay until you delete them.
 
 **From 0.3.x or older:** the first run stops, because the old `ROUTING-BINDING.md` was hand-filled. Move its approver, assistant pins and review date into `[binding]` in `routewise.toml`, delete `ROUTING-BINDING.md`, and run `routewise/install` again. For `approved_rules_version`, ask the person which rules spec version they approved: neither the release a project ran nor text in the old binding is proof (a fresh 0.3.0 install wrote "approved here by adopting rules spec version 4" into its binding on its own). If they do not say, leave it out: the binding then says "approval not recorded" until they approve. A version without `approved_by` counts as not recorded.
 
 ## Safety
 
 - Every write stays inside the project. Paths in `routewise.toml` must be relative, a symlink that leads out of the project is refused, and each path is checked again right before it is written. Do not run routewise while another program is rewriting the project.
-- `routewise/` must sit directly in the project root it sets up: `--project` must be the folder that holds `routewise/`, or `routewise/` itself (so routewise can run on its own repo). Any other folder is refused, and so are your home folder and every folder above it, even when routewise sits at `~/routewise`: agents and `CLAUDE.md` there apply to every session. So generated files never hold absolute paths and never land in global config.
-- A folder that is itself a routewise repo (a clone or fork of routewise) is refused when a copy inside it runs the install, for example after the update command above: run `./install --project .` there instead, and delete the unpacked `routewise/`.
+- `routewise/` must sit directly in the project root it sets up: `--project` must be the folder that holds `routewise/`, or `routewise/` itself (so routewise can run on its own repo). Any other folder is refused, and so are your home folder and every folder above it (found from `HOME`, your account's entry and, under `sudo`, the invoking user's), even when routewise sits at `~/routewise`: agents and `CLAUDE.md` there apply to every session. So generated files never hold absolute paths and never land in global config.
+- A folder that is itself a routewise repo (a clone or fork of routewise) is refused when a copy inside it runs the install: run `./install --project .` there instead, and delete the unpacked `routewise/`. A `routewise/` that holds a `.git` (a clone or a submodule) runs only with `--project`, since its default project, the folder above, may not be the one you mean.
 - A generated agent file starts with a `# generated by routewise from routewise/roles/<same name>.md` line (a stand-in's line names its own file after `as`: `… roles/reviewer.md as code-reviewer.md; …`). The installer rewrites or deletes only such files, and refuses to overwrite any other file in its way.
 - The delegation block sits between a `routewise:start` line and a `routewise:end` line. Markers count only as whole lines outside fenced code, so text that mentions them is safe. Broken or duplicated markers stop the run, so you fix them by hand instead of losing text. Text outside the block keeps its line ends (CRLF too); only the blank lines right next to the block are normalised.
 - routewise never creates a symlink: Claude Code's Edit and Write tools refuse to write through one, and Windows checks a committed symlink out as a one-line file. An existing symlinked instruction file (`CLAUDE.md` -> `AGENTS.md`) is edited through its target and never deleted.
@@ -168,7 +177,7 @@ make hooks   # once per clone: run `make check` before every commit
 make self    # routewise runs on its own repo: re-install after changing roles/, templates/ or harness.toml
 ```
 
-In this repo never run a bare `./install`: its default project is the folder above. `make self` runs `./install --project .`. The rules for working here are in [AGENTS.md](AGENTS.md) and [SPEC.md](SPEC.md).
+In this repo a bare `./install` is refused: its default project would be the folder above. `make self` runs `./install --project .`. The rules for working here are in [AGENTS.md](AGENTS.md) and [SPEC.md](SPEC.md).
 
 `make check` needs `uv`, `shellcheck` and `gitleaks` on the `PATH`.
 

@@ -37,7 +37,7 @@ routewise gets ai-library's command set and installer UX: `routewise/install` (k
 - [ ] Maintainer reviews before Phase 3
 
 ### Phase 3: docs
-- [ ] Task 6: README, ADOPT.md, AGENTS.md, CHANGELOG, SPEC fold-in, R4 test for `update`
+- [x] Task 6: README, ADOPT.md, AGENTS.md, CHANGELOG, SPEC fold-in, R4 test for `update`
 
 ### Checkpoint C: complete
 - [ ] Criterion 20 met item by item; `make check` green; `git archive HEAD` holds `uninstall` and `update`

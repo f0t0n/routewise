@@ -73,3 +73,32 @@ def test_the_readme_never_maps_a_release_to_an_approved_version():
     assert "for 0.2.x" not in updating and "for 0.3.x" not in updating
     assert "ask the person" in updating
     assert "judge` row" not in updating
+
+
+def version() -> str:
+    return tomllib.loads((HOME / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+
+
+def test_the_readme_install_fetches_over_https_only_and_checks_the_unpacked_folder():
+    """R15: the same curl flags as `update`, and no run of a folder the download left empty."""
+    chain = install_block().strip().splitlines()[-1]
+
+    assert "curl -fsSL --proto =https --proto-redir =https " in chain, chain
+    assert chain.endswith(" && [ -f routewise/install ] && routewise/install"), chain
+
+
+def test_the_readme_updates_with_the_update_command_at_the_current_version():
+    updating = readme().split("\n## Updating\n", 1)[1].split("\n## ", 1)[0]
+
+    assert set(re.findall(r"routewise/update (\S+)", readme())) == {version()}
+    assert f"routewise/update {version()}" in updating
+
+
+def test_no_shipped_doc_names_the_removed_uninstall_flag():
+    """R15: `--uninstall` is gone; only the changelog may still name it."""
+    docs = ["README.md", "ADOPT.md", "AGENTS.md", *SHIPPED_DOCS]
+    named = [d for d in dict.fromkeys(docs) if d != "CHANGELOG.md" and (HOME / d).is_file()]
+
+    assert [d for d in named if "--uninstall" in (HOME / d).read_text(encoding="utf-8")] == []
