@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-04)
 
 - New `routewise/update X.Y.Z` moves a project to another release in one command, as ai-library's `update` does (spec R15). It downloads `vX.Y.Z` from GitHub with `curl` and unpacks it into `routewise.new/`, then swaps it in, keeping the old folder as `routewise.old/`. It then runs the new release's `install`.
   - If the download fails, nothing changes. If the new install fails, the old folder comes back, and the message says to run `routewise/install` in case the project was left half updated.

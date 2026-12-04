@@ -22,7 +22,7 @@ Supported harnesses: Claude Code (`cc`) and Antigravity CLI (`agy`; its agents f
 From the project root, for a first install (it stops if `routewise/` already exists; to update, see [Updating](#updating)):
 
 ```sh
-v=0.4.0
+v=0.5.0
 mkdir routewise && curl -fsSL --proto =https --proto-redir =https "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise && [ -f routewise/install ] && routewise/install
 ```
 
@@ -133,15 +133,15 @@ routewise then also writes `code-reviewer.md` and `security-auditor.md` (copies 
 From the project root, with the release you want:
 
 ```sh
-routewise/update 0.4.0
+routewise/update 0.5.0
 ```
 
 `update` downloads that release into `routewise.new/`, moves the current folder aside to `routewise.old/`, puts the new one in its place and runs its `routewise/install`. If any step fails, or you press Ctrl-C, the previous folder comes back and the message says what happened; a download that fails changes nothing. Afterwards `routewise.old/` is deleted. It works with releases from 0.5.0 on (older ones have no `update` and are refused). It refuses to start, and says why, when `routewise/` is a clone of this repo (even with `--project`) or a symlink, when the project is `routewise/` itself (routewise installed on its own repo), when `routewise.toml` keeps the miss log or an instruction file inside `routewise/` (update would replace it), or when a `routewise.new/` or `routewise.old/` is left from an update that stopped. It needs no token: the repo is public.
 
-**From 0.4.x or older:** those releases have no `update`; replace the folder once by hand, from the project root (set `v` to the release you want). This chain has none of `update`'s checks and no rollback: first make sure `routewise.toml` keeps no miss log or instruction file inside `routewise/` (its `rm -rf` would delete them) and that `routewise/` is a plain folder, not a clone or a symlink.
+**From 0.4.x or older:** those releases have no `update`; replace the folder once by hand, from the project root (set `v` to the release you want). This chain has none of `update`'s checks and no rollback: first make sure `routewise.toml` keeps no miss log or instruction file inside `routewise/` (its `rm -rf` would delete them) and that `routewise/` is a plain folder, not a clone, a submodule (update that with git) or a symlink.
 
 ```sh
-v=0.4.0
+v=0.5.0
 mkdir routewise.new && curl -fsSL --proto =https --proto-redir =https "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise.new && [ -f routewise.new/install ] && rm -rf routewise && mv routewise.new routewise && routewise/install
 ```
 

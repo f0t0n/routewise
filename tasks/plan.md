@@ -50,7 +50,7 @@ routewise gets ai-library's command set and installer UX: `routewise/install` (k
 - [x] `make check` green; `auditor` on Tasks 7–8 (S9); `reviewer` on the doc diff; stopping rule
 
 ### Ship
-- [ ] Ship: version 0.5.0, dated CHANGELOG, `tasks/release-0.5.0.md` (with the one-time old chain from 0.4.x) checked by `reviewer`, tag on request, publish commands for the maintainer; after the push, a live check by hand: a 0.4.0 project moved to 0.5.0 with the old chain, then `routewise/update 0.5.0` on it
+- [x] Ship: version 0.5.0, dated CHANGELOG, `tasks/release-0.5.0.md` (with the one-time old chain from 0.4.x) checked by `reviewer`, tag on request, publish commands for the maintainer; after the push, a live check by hand: a 0.4.0 project moved to 0.5.0 with the old chain, then `routewise/update 0.5.0` on it
 
 ## Risks and mitigations
 
