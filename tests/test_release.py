@@ -7,9 +7,10 @@ ships by design, and a folder marked export-ignore drops everything inside it.
 import re
 import subprocess
 import tomllib
+from pathlib import Path
 
 import pytest
-from conftest import COPY, HOME, SHIPPED_DOCS
+from conftest import COPY, HOME, SHIPPED_DOCS, run
 
 
 def git(*args: str, stdin: str | None = None) -> str:
@@ -102,3 +103,48 @@ def test_no_shipped_doc_names_the_removed_uninstall_flag():
     named = [d for d in dict.fromkeys(docs) if d != "CHANGELOG.md" and (HOME / d).is_file()]
 
     assert [d for d in named if "--uninstall" in (HOME / d).read_text(encoding="utf-8")] == []
+
+
+def tree(root: Path) -> dict[str, bytes]:
+    """Every file under `root` outside `routewise/`, by relative path."""
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and p.relative_to(root).parts[0] != "routewise"
+    }
+
+
+def test_install_and_uninstall_write_exactly_what_0_4_0_wrote(project: Path, tmp_path: Path):
+    """R15 changes the commands, not what they write: the same project, set up by 0.4.0 and
+    by this tree, holds the same bytes after install and after uninstall."""
+    if not (HOME / ".git").exists():
+        pytest.skip("not a git checkout (for example an extracted archive)")
+    old = tmp_path / "old"
+    (old / "routewise").mkdir(parents=True)
+    archive = subprocess.run(
+        ["git", "-C", str(HOME), "archive", "--format=tar", "v0.4.0"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    subprocess.run(["tar", "-x", "-C", str(old / "routewise")], input=archive, check=True)
+    for root in (old, project):
+        (root / "AGENTS.md").write_text("# My project\n\nOwn text.\n", encoding="utf-8")
+    home = tmp_path / "home"
+
+    for root in (old, project):
+        assert run(root, "install", home=home).returncode == 0
+    assert tree(project) == tree(old)
+
+    assert run(old, "install", "--uninstall", home=home).returncode == 0
+    assert run(project, "uninstall", home=home).returncode == 0
+    assert tree(project) == tree(old)
+
+
+def test_the_one_time_update_from_0_4_fetches_over_https_and_checks_before_deleting():
+    """The by-hand chain for 0.4.x deletes routewise/ only after the new release is there."""
+    updating = readme().split("\n## Updating\n", 1)[1].split("\n## ", 1)[0]
+    chains = [line for line in updating.splitlines() if line.startswith("mkdir routewise.new ")]
+
+    assert len(chains) == 1, chains
+    assert "curl -fsSL --proto =https --proto-redir =https " in chains[0]
+    assert "&& [ -f routewise.new/install ] && rm -rf routewise &&" in chains[0]

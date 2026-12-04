@@ -194,7 +194,14 @@ The manual says the same: "Protocols denied by --proto are not overridden by [--
 
 ## Checkpoint C: complete
 
-- [ ] Criterion 20 met item by item (listed here with the test that shows each).
-- [ ] `git archive HEAD` holds `install`, `uninstall`, `update`, `lib/run.sh`; nothing else new.
-- [ ] `reviewer` on the doc diff.
+- [x] Criterion 20 met item by item:
+  - shells: `test_entry.py::test_help_works_under_each_posix_shell`, `test_install_check_miss_log_and_uninstall_run_under_each_posix_shell`; `update` under each shell via its `--help` row.
+  - old python3 → uv / hint: `test_an_old_python3_falls_back_to_uv`, `test_without_python_3_11_or_uv_it_exits_2_with_a_hint`.
+  - `--uninstall` usage error: `test_install_no_longer_takes_uninstall`; uninstall bytes = 0.4.0: `test_release.py::test_install_and_uninstall_write_exactly_what_0_4_0_wrote` (added at this checkpoint; killed by a one-line template mutant).
+  - clone / self-install / home: `test_s9_a_clone_refuses_the_default_root`, `test_self_install_*`, `test_s9_home_given_another_way_is_still_the_home_folder`, `test_s9_the_home_folder_reached_through_a_symlink_is_refused`.
+  - update success and failures: `test_update.py` (swap, no token, kept files; failing/empty/cut-short download, no install, failed and unstartable install, leftovers, clone, symlink, self-install, bad version).
+  - archive: `test_a_release_archive_ships_exactly_the_runtime_files`; README versions: `test_the_readme_installs_the_current_version`, `test_the_readme_updates_with_the_update_command_at_the_current_version`.
+  - generated files = 0.4.0: the parity test above.
+- [x] `git archive HEAD` holds `install`, `uninstall`, `update`, `lib/run.sh`; nothing else new.
+- [x] `reviewer` on the doc diff. Round 1 (d594381): Required 1, submodule: agents' generated `miss-log add` has no `--project`, so a submodule refuses it (decision 7). Answered in README and CHANGELOG (prefer the release archive); relaxing the rule for submodules is left to the maintainer. Required 2, SPEC R15 prose out of step with the code (`-S`, `--no-config`, `--proto` flags, `lib/run.sh` and S5 checks, the kept-file refusal, rollback hint without `--project`): fixed. Required 3, `AGENTS.md` "bash wrappers": fixed. Optional 4 (self-install refusal, `.git` refuses `update` even with `--project`), 5 (update needs a 0.5.0+ target), 6 (one-time chain has no checks), 7 (`File exists` wording): fixed in README. Nit 8 (SPEC test strategy): fixed. Mutation: the one-time chain had no test; `test_the_one_time_update_from_0_4_fetches_over_https_and_checks_before_deleting` added and killed by removing its guard.
 - [ ] Ship (on the maintainer's go): 0.5.0 in `pyproject.toml` and the README, dated CHANGELOG, `tasks/release-0.5.0.md` checked by `reviewer`, local tag on request, publish commands; then the live check after the push.

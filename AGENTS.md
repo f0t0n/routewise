@@ -43,7 +43,7 @@ Without `gh`: GitHub, Releases, "Draft a new release", choose tag `v<v>`, title 
 
 ## Where things are
 
-- `lib/`: one module per job (`install`, `block`, `roles`, `settings`, `paths`, `files`, `miss_log`, `privacy`); `install` and `bin/miss-log` are bash wrappers around them.
+- `lib/`: one module per job (`install`, `block`, `roles`, `settings`, `paths`, `files`, `miss_log`, `privacy`); `install`, `uninstall`, `update` and `bin/miss-log` are POSIX `sh` wrappers that run them through `lib/run.sh`; `update` lives in `lib/update.py`.
 - `roles/`, `harness.toml`, `templates/`: what gets rendered into projects.
 - `tests/`: pytest; `conftest.py` copies routewise into a temporary project per test, and `test_install.py` drives the real scripts end to end.
 
