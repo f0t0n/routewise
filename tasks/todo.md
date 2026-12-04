@@ -144,6 +144,20 @@ Mutants killed: no press check after the download, no press check after the swap
 
 The Required fix gets one more round, scoped to this fix.
 
+**Review record, round 3 (2026-12-04, `auditor`, scoped to a54983a).**
+
+Required: round 2's `within()` compared each step as written, so a symlink into a *subfolder* of `routewise/` got past it (`AGENTS.md -> routewise/AGENTS.md`, `logs -> routewise/logs`). This was a regression from round 1's `realpath` check.
+- Fix: resolve the path first, then compare each existing step with `samefile`. That keeps letter case and Unicode form (round 2) as well as links into subfolders (round 1), and a dangling link no longer raises (Optional 4).
+- Tests: a file link and a folder link into the folder, and a dangling link. The mutant without `realpath` is killed.
+
+Optional, all done:
+- **2:** an error inside the release check (an unreadable folder) removes `routewise.new` before saying "nothing changed". Tested.
+- **3:** a SIGINT the caller ignores (a background job) stays ignored. Tested.
+
+Nit 5, answered: a Ctrl-C before the recording block starts (during `refuse`) or after it ends (while "updated …" prints) gives a traceback, but nothing moves in either window.
+
+The Required fix gets one more round, scoped to `within()`.
+
 ## Task 6: docs
 
 **Description:** README: the guarded install line, failure notes (`rmdir`, `rm -r`, `File exists`), the `git archive` local-clone line, the `uv` fallback, "Updating" as `routewise/update <version>` with rollback notes and the one-time note for 0.4.x and older, the command table with `uninstall`, the stand-ins section and "Safety" (`.git` refusal). ADOPT.md step 1 (uv). CHANGELOG `## Unreleased` lines. SPEC fold-in: Objective item 5, Tech Stack (POSIX `sh`), Commands, Project Structure, Safety rule S9's home check. `tests/test_release.py`: every `routewise/update X.Y.Z` in the README equals `version`, and the install line holds the `[ -f routewise/install ]` guard.

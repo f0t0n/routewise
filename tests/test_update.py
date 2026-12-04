@@ -607,3 +607,66 @@ def test_kept_paths_are_compared_as_files(tmp_path: Path):
     with pytest.raises(updater.UpdateError, match="keeps alias/log.jsonl inside routewise/"):
         updater.refuse(folder, root, ["alias/log.jsonl"])
     updater.refuse(folder, root, ["routewise-notes/log.jsonl", "logs/x.jsonl"])  # no refusal
+
+
+@pytest.mark.parametrize(
+    ("link", "target"),
+    [("AGENTS.md", "routewise/AGENTS.md"), ("logs", "routewise/logs")],
+    ids=["file-into-folder", "folder-into-subfolder"],
+)
+def test_kept_paths_through_a_link_into_the_folder_are_refused(
+    tmp_path: Path, link: str, target: str
+):
+    root = tmp_path / "p"
+    folder = root / "routewise"
+    (folder / "logs").mkdir(parents=True)
+    (folder / "AGENTS.md").write_text("the person's rules\n")
+    (root / link).symlink_to(root / target)
+
+    with pytest.raises(updater.UpdateError, match="inside routewise/"):
+        updater.refuse(folder, root, ["AGENTS.md", "logs/delegation-misses.jsonl"])
+
+
+def test_a_dangling_kept_link_is_not_an_error(tmp_path: Path):
+    root = tmp_path / "p"
+    folder = root / "routewise"
+    folder.mkdir(parents=True)
+    (root / "logs").symlink_to(tmp_path / "gone")
+
+    updater.refuse(folder, root, ["logs/delegation-misses.jsonl"])  # no refusal, no OSError
+
+
+def test_an_ignored_ctrl_c_stays_ignored(monkeypatch: pytest.MonkeyPatch):
+    import signal
+
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        with updater.recorded_interrupts():
+            assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+        assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
+def test_a_failing_release_check_removes_the_new_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    target = tmp_path / "routewise.new"
+
+    def unpacked(_url: str, folder: Path) -> bool:
+        (folder / "install").write_text("")
+        (folder / "lib").mkdir()
+        (folder / "lib" / "run.sh").write_text("")
+        return True
+
+    def unreadable(_folder: Path) -> str:
+        raise PermissionError(13, "Permission denied", str(target / "lib"))
+
+    monkeypatch.setattr(updater, "fetch", unpacked)
+    monkeypatch.setattr(updater, "first_special", unreadable)
+
+    with pytest.raises(
+        updater.UpdateError, match="cannot read the unpacked release.*nothing changed"
+    ):
+        updater.download(VERSION, target)
+    assert not target.exists()

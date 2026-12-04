@@ -83,7 +83,11 @@ def download(version: str, target: Path) -> None:
         shutil.rmtree(target, ignore_errors=True)
         what = "has no install script" if fetched else "could not be downloaded"
         raise UpdateError(f"v{version} {what} ({url}); nothing changed")
-    odd = first_special(target)
+    try:
+        odd = first_special(target)
+    except (UpdateError, OSError) as err:
+        shutil.rmtree(target, ignore_errors=True)
+        raise UpdateError(f"cannot read the unpacked release ({err}); nothing changed") from None
     if odd:
         shutil.rmtree(target, ignore_errors=True)
         raise UpdateError(
@@ -97,7 +101,7 @@ def first_special(folder: Path) -> str:
     device), relative to it, or "" (S5: a release holds none). An unreadable folder counts."""
 
     def unreadable(err: OSError) -> None:
-        raise UpdateError(f"cannot read the unpacked release ({err}); nothing changed")
+        raise err
 
     for here, dirs, files in os.walk(folder, onerror=unreadable):
         for name in sorted([*dirs, *files]):
@@ -112,6 +116,9 @@ def recorded_interrupts() -> Iterator[list[int]]:
     """While the block runs, Ctrl-C (SIGINT) is recorded in the yielded list instead of raising
     KeyboardInterrupt, so no move is cut short; the previous handler comes back afterwards."""
     presses: list[int] = []
+    if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:  # a background job: keep it ignored
+        yield presses
+        return
     previous = signal.signal(signal.SIGINT, lambda signum, _frame: presses.append(signum))
     try:
         yield presses
@@ -185,13 +192,12 @@ def swap(folder: Path, fresh: Path, previous: Path, version: str) -> None:
 
 
 def within(path: Path, folder: Path) -> bool:
-    """`path` is `folder` or lies inside it, compared as files: each existing folder on its way
-    is checked with `samefile`, so another letter case (macOS), Unicode form or a symlink is
-    still the same folder, and a path that does not exist yet counts too."""
-    for step in (path, *path.parents):
-        if os.path.lexists(step) and os.path.samefile(step, folder):
-            return True
-    return False
+    """`path` is `folder` or lies inside it. Symlinks are resolved first (a link into a
+    subfolder counts), then each existing folder on the way is compared as a file with
+    `samefile`, so another letter case (macOS) or Unicode form is still the same folder; a path
+    that does not exist yet, or a dangling link, counts by the folders that do."""
+    real = Path(os.path.realpath(path))
+    return any(step.exists() and os.path.samefile(step, folder) for step in (real, *real.parents))
 
 
 def refuse(folder: Path, root: Path, kept: list[str]) -> None:
