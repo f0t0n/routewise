@@ -25,6 +25,8 @@ CURL_ARGS = [
     "-fsSL",
     "--proto",
     "=https",
+    "--proto-redir",
+    "=https",
     "--connect-timeout",
     "30",
     "--max-time",

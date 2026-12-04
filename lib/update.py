@@ -44,7 +44,9 @@ def fetch(url: str, target: Path) -> bool:
             "curl",
             "-q",
             "-fsSL",
-            "--proto",
+            "--proto",  # https only, for every transfer, redirects included
+            "=https",
+            "--proto-redir",  # the same, spelled out for redirects (curl 7.20.2+)
             "=https",
             "--connect-timeout",
             "30",

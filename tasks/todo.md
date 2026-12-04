@@ -170,10 +170,16 @@ Nits, answered as known limits; nothing moves in any of them:
 - A chain of about 500 links gives a `RecursionError` on 3.11, before anything moves; the kernel stops at 40.
 - Links can change between `refuse` and the swap. It is the user's own project.
 
+**Follow-up (2026-12-04, from ai-library's review of its backlog B15):** the claim was that `--proto =https` does not cover redirects. Checked against `curl -M` on curl 8.18.0 and by a live run against a local HTTP server that redirects to `ftp://`:
+- with no flags, curl follows the redirect to ftp;
+- with `--proto =http` alone, with `--proto-redir =http` alone, or with both, curl refuses: `Protocol "ftp" disabled (in redirect)`.
+
+The manual says the same: "Protocols denied by --proto are not overridden by [--proto-redir]". So routewise's `--proto` alone was not a bug. `--proto-redir =https` is added anyway, to make the intent visible and match ai-library; both flags date from curl 7.20.2. The test pins both flags.
+
 
 ## Task 6: docs
 
-**Description:** README: the guarded install line, failure notes (`rmdir`, `rm -r`, `File exists`), the `git archive` local-clone line, the `uv` fallback, "Updating" as `routewise/update <version>` with rollback notes and the one-time note for 0.4.x and older, the command table with `uninstall`, the stand-ins section and "Safety" (`.git` refusal). ADOPT.md step 1 (uv). CHANGELOG `## Unreleased` lines. SPEC fold-in: Objective item 5, Tech Stack (POSIX `sh`), Commands, Project Structure, Safety rule S9's home check. `tests/test_release.py`: every `routewise/update X.Y.Z` in the README equals `version`, and the install line holds the `[ -f routewise/install ]` guard.
+**Description:** README: the guarded install line (its `curl` gains `--proto =https --proto-redir =https`, as `update`'s does), failure notes (`rmdir`, `rm -r`, `File exists`), the `git archive` local-clone line, the `uv` fallback, "Updating" as `routewise/update <version>` with rollback notes and the one-time note for 0.4.x and older, the command table with `uninstall`, the stand-ins section and "Safety" (`.git` refusal). ADOPT.md step 1 (uv). CHANGELOG `## Unreleased` lines. SPEC fold-in: Objective item 5, Tech Stack (POSIX `sh`), Commands, Project Structure, Safety rule S9's home check. `tests/test_release.py`: every `routewise/update X.Y.Z` in the README equals `version`, and the install line holds the `[ -f routewise/install ]` guard.
 
 **Acceptance criteria:**
 - [ ] No `--uninstall` and no `rm -rf routewise` chain left outside CHANGELOG history and the one-time 0.4.x note.
