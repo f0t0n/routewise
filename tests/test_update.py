@@ -183,6 +183,9 @@ def test_a_version_that_is_not_x_y_z_is_a_usage_error(old: SimpleNamespace, vers
     assert curl_called(old) is None
 
 
+CLONE = "is a clone of the routewise repo; update it with git"
+
+
 def refused(old: SimpleNamespace, message: str, *args: str) -> None:
     before = snapshot(old.project)
 
@@ -201,13 +204,10 @@ def test_a_clone_is_refused(old: SimpleNamespace):
     refused(old, CLONE, "--project", str(old.project))
 
 
-CLONE = "is a clone of the routewise repo; update it with git"
-
-
 def submodule_message(folder: Path, version: str) -> str:
     return (
         f"routewise: {folder} is a git submodule; update it with git: git -C {folder} fetch "
-        f"--tags && git -C {folder} checkout v{version}, then routewise/install, and commit the "
+        f"--tags && git -C {folder} checkout v{version}, then {folder}/install, and commit the "
         "new submodule commit"
     )
 
@@ -221,7 +221,10 @@ def test_a_submodule_is_refused_with_the_git_commands(old: SimpleNamespace):
     refused(old, submodule_message(old.project / "routewise", VERSION), "--project", ".")
 
 
-@pytest.mark.parametrize("kind", ["folder", "worktree", "malformed", "symlink", "elsewhere"])
+@pytest.mark.parametrize(
+    "kind",
+    ["folder", "worktree", "malformed", "symlink", "elsewhere", "fifo", "unreadable", "oversized"],
+)
 def test_any_other_git_keeps_the_clone_message(old: SimpleNamespace, kind: str):
     git = old.project / "routewise" / ".git"
     (old.project / ".git" / "modules" / "routewise").mkdir(parents=True)
@@ -235,30 +238,71 @@ def test_any_other_git_keeps_the_clone_message(old: SimpleNamespace, kind: str):
     elif kind == "symlink":
         (old.project / "sub.git").write_text("gitdir: .git/modules/routewise\n")
         git.symlink_to(old.project / "sub.git")
-    else:
+    elif kind == "elsewhere":
         git.write_text(f"gitdir: {old.home}\n")
+    elif kind == "fifo":
+        os.mkfifo(git)
+    elif kind == "unreadable":
+        if os.geteuid() == 0:
+            pytest.skip("root reads any file")
+        git.write_text("gitdir: ../.git/modules/routewise\n")
+        git.chmod(0)
+        result = command(
+            old,
+            "update",
+            *(VERSION, "--project", str(old.project)),
+            STUB_TARBALL=str(pack(old.release)),
+        )
+        git.chmod(0o644)  # the snapshot below must read it
+        assert result.returncode == 2, result.stdout
+        assert CLONE in result.stderr
+        assert curl_called(old) is None and leftovers(old) == []
+        return
+    else:
+        git.write_text("gitdir: ../.git/modules/routewise" + "/." * 2100 + "\n")
 
     refused(old, CLONE, "--project", str(old.project))
     with pytest.raises(AssertionError):
         refused(old, "is a git submodule", "--project", str(old.project))
 
 
-def test_the_submodule_commands_quote_a_folder_with_a_space(tmp_path: Path):
-    project = tmp_path / "my project"
-    (project / ".git" / "modules" / "routewise").mkdir(parents=True)
-    folder = project / "routewise"
+@pytest.mark.parametrize(
+    ("project_name", "name"),
+    [("my project", "routewise"), ("p", "rw$(touch pwned)"), ("p", "rw`touch pwned`;x")],
+    ids=["space-in-project", "substitution-in-name", "backtick-in-name"],
+)
+def test_the_submodule_commands_are_safe_to_paste(tmp_path: Path, project_name: str, name: str):
+    # the folder name comes from the project's .gitmodules, written by whoever made the repo
+    project = tmp_path / project_name
+    (project / ".git" / "modules" / name).mkdir(parents=True)
+    folder = project / name
     folder.mkdir()
-    (folder / ".git").write_text("gitdir: ../.git/modules/routewise\n")
+    (folder / ".git").write_text(f"gitdir: ../.git/modules/{name}\n")
+    (folder / "install").write_text("#!/bin/sh\nexit 0\n")
+    (folder / "install").chmod(0o755)
 
     with pytest.raises(updater.UpdateError) as err:
         updater.refuse(folder, project, [], "1.2.3")
 
-    quoted = f"'{folder}'"
-    assert str(err.value) == (
-        f"{folder} is a git submodule; update it with git: git -C {quoted} fetch --tags && "
-        f"git -C {quoted} checkout v1.2.3, then routewise/install, and commit the new submodule "
-        "commit"
+    message = str(err.value)
+    assert message.startswith(f"{folder} is a git submodule; update it with git: ")
+    commands = message.split("update it with git: ", 1)[1]
+    git_part, install_part = commands.split(", then ", 1)
+    install = install_part.split(", and commit", 1)[0]
+    assert git_part == (
+        f"git -C '{folder}' fetch --tags && git -C '{folder}' checkout v1.2.3"
+        if " " in str(folder) or "$" in name or "`" in name
+        else f"git -C {folder} fetch --tags && git -C {folder} checkout v1.2.3"
     )
+    # pasted into a shell from another folder, the install part runs that very file, and nothing
+    # in the name is run
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    pasted = subprocess.run(
+        ["sh", "-c", f"{install} && echo ran"], cwd=elsewhere, capture_output=True, text=True
+    )
+    assert pasted.stdout == "ran\n", pasted.stderr
+    assert not (elsewhere / "pwned").exists() and not (project / "pwned").exists()
 
 
 def test_a_symlinked_routewise_folder_is_refused(old: SimpleNamespace, tmp_path: Path):

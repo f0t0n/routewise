@@ -221,9 +221,10 @@ def checkout_error(folder: Path, version: str) -> UpdateError:
     if not paths.is_submodule_of_parent(folder):
         return UpdateError(f"{folder} is a clone of the routewise repo; update it with git")
     git = f"git -C {shlex.quote(str(folder))}"
+    install = shlex.quote(str(folder / "install"))  # a name from .gitmodules may hold `$(…)`
     return UpdateError(
         f"{folder} is a git submodule; update it with git: {git} fetch --tags && {git} checkout "
-        f"v{version}, then {folder.name}/install, and commit the new submodule commit"
+        f"v{version}, then {install}, and commit the new submodule commit"
     )
 
 

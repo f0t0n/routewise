@@ -1575,7 +1575,9 @@ def test_s9_a_real_submodule_runs_with_the_default_root(project: Path, tmp_path:
         *("add", "--mode", "dev", "--role", "reviewer", "--task", "review"),
         *("--what", "missed a None check"),
     )
+    before = snapshot(project)
     updated = run(project, "update", "0.5.0")
+    after = snapshot(project)
     removed = run(project, "uninstall")
 
     assert installed.returncode == 0, installed.stderr
@@ -1585,7 +1587,8 @@ def test_s9_a_real_submodule_runs_with_the_default_root(project: Path, tmp_path:
     folder = project / "routewise"
     assert (
         f"is a git submodule; update it with git: git -C {folder} fetch --tags && "
-        f"git -C {folder} checkout v0.5.0, then routewise/install" in updated.stderr
+        f"git -C {folder} checkout v0.5.0, then {folder}/install" in updated.stderr
     ), updated.stderr
+    assert after == before  # refused before any download: nothing changed
     assert removed.returncode == 0, removed.stderr
     assert not (project / ".claude" / "agents" / "reviewer.md").exists()

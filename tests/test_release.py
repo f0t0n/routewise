@@ -4,9 +4,11 @@ The check works on top-level entries: a new file inside a shipped folder (lib/, 
 ships by design, and a folder marked export-ignore drops everything inside it.
 """
 
+import io
 import re
 import shutil
 import subprocess
+import tarfile
 import tomllib
 from pathlib import Path
 
@@ -188,8 +190,15 @@ def archived_readme(ref: str = "HEAD") -> list[tuple[str, str]]:
     (spec R16: the v0.5.0 archive kept the unquoted line after main was fixed)."""
     if not (HOME / ".git").exists():
         pytest.skip("not a git checkout (for example an extracted archive)")
-    text = git("show", f"{ref}:README.md")
-    assert git("archive", "--format=tar", ref, "README.md"), "README.md is not in the archive"
+    tar = subprocess.run(
+        ["git", "-C", str(HOME), "archive", "--format=tar", ref],
+        capture_output=True,
+        check=True,
+    ).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as archive:
+        member = archive.extractfile("README.md")
+        assert member is not None, "README.md is not in the archive"
+        text = member.read().decode("utf-8")
     return [(f"{ref}:README.md", line) for line in download_lines(text)]
 
 

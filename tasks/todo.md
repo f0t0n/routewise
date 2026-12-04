@@ -48,6 +48,19 @@ Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, 
 - [ ] `reviewer` on the whole change; `auditor` on Task 1. Findings fixed or answered under the stopping rule; record below.
 - [ ] Maintainer reviews before Ship.
 
+**Review record, round 1 (2026-12-04).**
+
+`reviewer`: approve, no Critical or Required. Optional and Nits, all done:
+- The archive test reads `README.md` out of the `git archive` tar, not `git show`.
+- The real-submodule test checks every file byte-identical around the refused update.
+- SPEC says how the install command is spelled; AGENTS.md's by-hand publishing keeps the `curl` check; `CLONE` defined before its first use.
+- Its mutations (no `not`, no `shlex.quote`, no `v`) are killed.
+
+`auditor` on Task 1: one Required, fixed.
+- **R1:** `then {folder.name}/install` was not quoted; a submodule named `rw$(…)` in a project's `.gitmodules` made the pasted line run it. Now the absolute `<folder>/install`, shell-quoted (also answers Optional 1: the line works pasted from any folder). Test: a space in the project, `$(…)` and a backtick in the name, the install part run by `sh` from another folder runs that file and nothing else. Mutations (the bare name; the absolute path unquoted) killed.
+- Optional 2, done: a FIFO, an unreadable and an oversized `.git` keep the clone message, exit 2, no curl call.
+- Nit 3 (a `gitdir:` target is `stat`ed with `--project`, as `not_a_clone` does without it) and Nit 4 (the leading folder path printed raw, as in every other `update` message): answered, no change; gaps 0.5.0 also had.
+
 ## Ship
 
 - [ ] `pyproject.toml`, `uv.lock` and README install block at 0.5.1; `CHANGELOG.md` "Unreleased" becomes `## 0.5.1 (date)`.

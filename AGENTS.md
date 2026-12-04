@@ -49,7 +49,7 @@ then a live check of the published release in a throwaway project (the README's 
 
 The agent runs in the sandbox what can run there first, asks before handing over a script that pushes, and reads `tmp/output.txt` once the maintainer says it ran. Any other step only the host can do (a live check, a release-notes edit) comes the same way. `tmp/` is ignored by `.gitignore`.
 
-Without `gh`: GitHub, Releases, "Draft a new release", choose tag `v<v>`, title `routewise <v>`, paste `tasks/release-<v>.md` as the description, publish.
+Without `gh`: GitHub, Releases, "Draft a new release", choose tag `v<v>`, title `routewise <v>`, paste `tasks/release-<v>.md` as the description, publish; then check that `curl -fsSI https://github.com/f0t0n/routewise/archive/refs/tags/v<v>.tar.gz` answers 302 or 200.
 
 ## Where things are
 
