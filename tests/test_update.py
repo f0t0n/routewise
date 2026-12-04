@@ -506,6 +506,22 @@ def test_a_project_file_kept_inside_the_routewise_folder_is_refused(
     refused(old, f"routewise.toml keeps {inside} inside routewise/, which update replaces")
 
 
+@pytest.mark.parametrize("kind", ["file", "folder"])
+def test_a_release_holding_a_git_entry_changes_nothing(old: SimpleNamespace, kind: str):
+    # git keeps .git out of tag archives; a release that has one anyway would make the copy
+    # look like a clone or a submodule
+    if kind == "file":
+        (old.release / ".git").write_text("gitdir: ../.git/modules/routewise\n")
+    else:
+        (old.release / ".git").mkdir()
+
+    download_fails(
+        old,
+        f"v{VERSION} holds .git, which a release never has",
+        STUB_TARBALL=str(pack(old.release)),
+    )
+
+
 def test_a_release_holding_a_symlink_changes_nothing(old: SimpleNamespace):
     (old.release / "lib" / "elsewhere").symlink_to("/etc")
 

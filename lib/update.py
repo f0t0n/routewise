@@ -90,6 +90,9 @@ def download(version: str, target: Path) -> None:
             else "could not be downloaded"
         )
         raise UpdateError(f"v{version} {what} ({url}); nothing changed")
+    if os.path.lexists(target / ".git"):
+        shutil.rmtree(target, ignore_errors=True)
+        raise UpdateError(f"v{version} holds .git, which a release never has; nothing changed")
     try:
         odd = first_special(target)
     except (UpdateError, OSError) as err:

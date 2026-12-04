@@ -149,6 +149,7 @@ def test_a_submodule_of_a_root_whose_git_is_a_file_is_accepted(tmp_path: Path):
         "gitdir: ../.git/modulesx/routewise\n",  # only a string prefix of modules/
         "gitdir: ../.git\n",
         "gitdir: ../routewise-gitdir\n",  # a --separate-git-dir beside the folder
+        "gitdir: ../.git/modules/missing\n",  # under modules/, but no such folder
         "",
         "\n",
         "gitdir:\n",
@@ -214,3 +215,48 @@ def test_a_root_git_file_that_points_nowhere_valid_is_refused(tmp_path: Path):
 
 def test_no_git_at_all_is_not_a_clone(tmp_path: Path):
     assert not refused(checkout(tmp_path, None))
+
+
+def test_a_symlinked_git_in_the_folder_above_is_refused(tmp_path: Path):
+    home = checkout(tmp_path, "gitdir: ../.git/modules/routewise\n", root_git="none")
+    (tmp_path / "elsewhere" / "modules" / "routewise").mkdir(parents=True)
+    (tmp_path / "app" / ".git").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    assert refused(home)
+
+
+def test_a_git_file_that_is_a_named_pipe_is_refused_without_blocking(tmp_path: Path):
+    home = checkout(tmp_path, None)
+    os.mkfifo(home / ".git")
+    assert refused(home)
+
+
+def test_a_gitdir_that_cannot_be_checked_is_refused_not_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    home = checkout(tmp_path, "gitdir: ../.git/modules/routewise\n")
+
+    def denied(_path: object) -> bool:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(paths.os.path, "isdir", denied)
+    assert refused(home)
+
+
+def test_a_worktree_of_the_submodule_counts_as_the_submodule(tmp_path: Path):
+    # `git -C app/routewise worktree add` names a gitdir under modules/routewise/worktrees/
+    home = checkout(tmp_path, "gitdir: ../.git/modules/routewise/worktrees/rw\n")
+    (tmp_path / "app" / ".git" / "modules" / "routewise" / "worktrees" / "rw").mkdir(parents=True)
+    assert not refused(home)
+
+
+def test_a_named_pipe_holding_a_valid_line_is_still_refused(tmp_path: Path):
+    home = checkout(tmp_path, None)
+    os.mkfifo(home / ".git")
+    keep = os.open(home / ".git", os.O_RDONLY | os.O_NONBLOCK)  # lets the writer open
+    writer = os.open(home / ".git", os.O_WRONLY)
+    try:
+        os.write(writer, b"gitdir: ../.git/modules/routewise\n")
+        assert refused(home)
+    finally:
+        os.close(writer)
+        os.close(keep)

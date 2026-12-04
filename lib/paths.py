@@ -133,34 +133,52 @@ def is_home_or_above(root: Path) -> bool:
 GITFILE_LIMIT = 4096  # a real `gitdir:` line is far shorter
 
 
+def read_gitfile(path: Path) -> bytes | None:
+    """The bytes of `path` when it is a plain file of at most GITFILE_LIMIT bytes, else None.
+    One descriptor, opened without following a link or waiting on a pipe, so the file cannot be
+    swapped between the check and the read."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        data = os.read(fd, GITFILE_LIMIT + 1)
+    finally:
+        os.close(fd)
+    return data if len(data) <= GITFILE_LIMIT else None
+
+
 def gitdir_of(folder: Path) -> Path | None:
     """The git dir a `<folder>/.git` file names, resolved through symlinks, or None when that
     is not a plain file of one `gitdir: <path>` line naming a folder (never raises)."""
-    gitfile = folder / ".git"
     try:
-        if not stat.S_ISREG(os.lstat(gitfile).st_mode) or os.path.getsize(gitfile) > GITFILE_LIMIT:
+        data = read_gitfile(folder / ".git")
+        if data is None:
             return None
-        lines = gitfile.read_bytes().decode("utf-8").splitlines()
+        lines = data.decode("utf-8").splitlines()
+        if len(lines) != 1 or not lines[0].startswith("gitdir: ") or not lines[0][8:].strip():
+            return None
+        target = Path(os.path.realpath(folder / lines[0][8:].strip()))
+        return target if os.path.isdir(target) else None
     except (OSError, UnicodeDecodeError):
         return None
-    if len(lines) != 1 or not lines[0].startswith("gitdir: ") or not lines[0][8:].strip():
-        return None
-    target = Path(os.path.realpath(folder / lines[0][8:].strip()))
-    return target if target.is_dir() else None
 
 
 def is_submodule_of_parent(home: Path) -> bool:
     """`home` is a git submodule of the folder above it (spec R15 decision 7): its `.git` file
-    names a git dir strictly inside the parent's git dir, under `modules/`. A worktree, a
-    clone and `--separate-git-dir` name other places; no `git` program is run."""
+    names a git dir strictly inside the parent's git dir, under `modules/` (a worktree of that
+    submodule too). A clone, a worktree of a clone and `--separate-git-dir` name other places;
+    no `git` program is run."""
     gitdir = gitdir_of(home)
-    root_git = home.parent / ".git"
-    if gitdir is None or not os.path.lexists(root_git):
+    if gitdir is None:
         return False
-    if stat.S_ISDIR(os.lstat(root_git).st_mode):
-        parent_git: Path | None = Path(os.path.realpath(root_git))
-    else:
-        parent_git = gitdir_of(home.parent)
+    try:
+        root_is_folder = stat.S_ISDIR(os.lstat(home.parent / ".git").st_mode)
+    except OSError:  # no .git above, or it went away
+        return False
+    parent_git = (
+        Path(os.path.realpath(home.parent / ".git")) if root_is_folder else gitdir_of(home.parent)
+    )
     if parent_git is None:
         return False
     modules = parent_git / "modules"
