@@ -405,17 +405,6 @@ def test_when_the_old_folder_cannot_come_back_its_place_is_named(
     assert (f.previous / "old-file").is_file()
 
 
-def test_ctrl_c_during_the_new_install_counts_as_a_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    def interrupted(*_args: object, **_kwargs: object) -> None:
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(updater.subprocess, "run", interrupted)
-
-    assert updater.run_install(tmp_path / "routewise", tmp_path) == 130
-
-
 def test_an_old_folder_that_cannot_be_deleted_still_counts_as_updated(
     old: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ):
@@ -485,20 +474,6 @@ def test_a_release_without_its_lib_changes_nothing(old: SimpleNamespace):
     download_fails(old, f"v{VERSION} has no install script", STUB_TARBALL=str(pack(old.release)))
 
 
-def test_ctrl_c_during_the_download_removes_the_new_folder(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    def interrupted(_url: str, _target: Path) -> bool:
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(updater, "fetch", interrupted)
-    target = tmp_path / "routewise.new"
-
-    with pytest.raises(KeyboardInterrupt):
-        updater.download(VERSION, target)
-    assert not target.exists()
-
-
 @pytest.mark.parametrize(
     ("setting", "inside"),
     [
@@ -523,7 +498,9 @@ def test_a_release_holding_a_symlink_changes_nothing(old: SimpleNamespace):
     (old.release / "lib" / "elsewhere").symlink_to("/etc")
 
     download_fails(
-        old, f"v{VERSION} holds a symlink (lib/elsewhere)", STUB_TARBALL=str(pack(old.release))
+        old,
+        f"v{VERSION} holds lib/elsewhere, a symlink or special file",
+        STUB_TARBALL=str(pack(old.release)),
     )
 
 
@@ -571,3 +548,62 @@ def test_a_failed_delete_during_rollback_says_to_delete_first(
     error = updater.roll_back(f.folder, f.previous, VERSION, 2)
 
     assert f"delete {f.folder}, then move {f.previous} back to {f.folder}" in str(error)
+
+
+def test_ctrl_c_during_the_download_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import signal
+
+    f = folders(tmp_path)
+    shutil.rmtree(f.fresh)
+
+    def pressed_while_fetching(_url: str, target: Path) -> bool:
+        os.kill(os.getpid(), signal.SIGINT)  # recorded, never raised
+        (target / "install").write_text("#!/bin/sh\nexit 0\n")
+        (target / "lib").mkdir()
+        (target / "lib" / "run.sh").write_text("")
+        return True
+
+    monkeypatch.setattr(updater, "fetch", pressed_while_fetching)
+
+    with pytest.raises(updater.UpdateError, match="interrupted .*nothing changed"):
+        updater.update(f.folder, VERSION, f.folder.parent, [])
+    assert (f.folder / "old-file").is_file()
+    assert not f.fresh.exists() and not f.previous.exists()
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+def test_a_release_holding_a_named_pipe_changes_nothing(old: SimpleNamespace):
+    os.mkfifo(old.release / "lib" / "pipe")
+
+    download_fails(
+        old,
+        f"v{VERSION} holds lib/pipe, a symlink or special file",
+        STUB_TARBALL=str(pack(old.release)),
+    )
+
+
+CASE_INSENSITIVE = Path(__file__.upper()).exists() and Path(__file__.lower()).exists()
+
+
+@pytest.mark.skipif(not CASE_INSENSITIVE, reason="needs a case-insensitive file system (macOS)")
+def test_a_project_file_inside_the_folder_in_another_letter_case_is_refused(old: SimpleNamespace):
+    toml = old.project / "routewise.toml"
+    lines = [line for line in toml.read_text().splitlines() if not line.startswith("miss_log =")]
+    toml.write_text("\n".join(['miss_log = "Routewise/misses.jsonl"', *lines]) + "\n")
+    assert command(old, "install").returncode == 0
+
+    refused(old, "routewise.toml keeps Routewise/misses.jsonl inside routewise/")
+
+
+def test_kept_paths_are_compared_as_files(tmp_path: Path):
+    # the folder reached through a symlink inside the project: the same folder, as files
+    root = tmp_path / "p"
+    folder = root / "routewise"
+    folder.mkdir(parents=True)
+    (root / "alias").symlink_to(folder, target_is_directory=True)
+
+    with pytest.raises(updater.UpdateError, match="keeps alias/log.jsonl inside routewise/"):
+        updater.refuse(folder, root, ["alias/log.jsonl"])
+    updater.refuse(folder, root, ["routewise-notes/log.jsonl", "logs/x.jsonl"])  # no refusal

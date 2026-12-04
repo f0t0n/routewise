@@ -3,9 +3,10 @@ R15, Update), as ai-library's update does, without a token: the routewise repo i
 
 The release archive is fetched with `curl -q` (no `~/.curlrc`) and unpacked by `tar` into
 `<folder>.new`. The swap keeps the old folder as `<folder>.old` until the new release's own
-`install` has run as a child process; any failure puts the old folder back. Ctrl-C is held
-back during the moves (swap and rollback), so it cannot stop the run between two of them: after
-the swap it counts as a failed install, and the old folder comes back. Standard library only.
+`install` has run as a child process; any failure puts the old folder back. While update runs,
+Ctrl-C only stops the child programs (curl, tar, the new install: a started program gets the
+default handler back) and is recorded, never raised, so the run cannot stop between two moves:
+before the swap it changes nothing, after it the old folder comes back. Standard library only.
 """
 
 import argparse
@@ -14,6 +15,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -76,42 +78,45 @@ def download(version: str, target: Path) -> None:
     except OSError as err:  # no curl or no tar
         shutil.rmtree(target, ignore_errors=True)
         raise UpdateError(f"cannot run {err.filename}: {err.strerror}; nothing changed") from None
-    except KeyboardInterrupt:  # nothing has moved yet: leave no half-unpacked folder behind
-        shutil.rmtree(target, ignore_errors=True)
-        raise
     shipped = (target / "install").is_file() and (target / "lib" / "run.sh").is_file()
     if not fetched or not shipped:
         shutil.rmtree(target, ignore_errors=True)
         what = "has no install script" if fetched else "could not be downloaded"
         raise UpdateError(f"v{version} {what} ({url}); nothing changed")
-    link = first_symlink(target)
-    if link:
+    odd = first_special(target)
+    if odd:
         shutil.rmtree(target, ignore_errors=True)
         raise UpdateError(
-            f"v{version} holds a symlink ({link}), and routewise never installs one; "
-            "nothing changed"
+            f"v{version} holds {odd}, a symlink or special file, which routewise never "
+            "installs; nothing changed"
         )
 
 
-def first_symlink(folder: Path) -> str:
-    """The first symlink under `folder`, relative to it, or "" (S5: a release holds none)."""
-    for here, dirs, files in os.walk(folder):
+def first_special(folder: Path) -> str:
+    """The first path under `folder` that is not a plain file or folder (a symlink, a pipe, a
+    device), relative to it, or "" (S5: a release holds none). An unreadable folder counts."""
+
+    def unreadable(err: OSError) -> None:
+        raise UpdateError(f"cannot read the unpacked release ({err}); nothing changed")
+
+    for here, dirs, files in os.walk(folder, onerror=unreadable):
         for name in sorted([*dirs, *files]):
-            path = Path(here) / name
-            if path.is_symlink():
-                return path.relative_to(folder).as_posix()
+            mode = os.lstat(Path(here) / name).st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                return (Path(here) / name).relative_to(folder).as_posix()
     return ""
 
 
 @contextlib.contextmanager
-def no_interrupt() -> Iterator[None]:
-    """Hold Ctrl-C (SIGINT) back while folders move, so a run never stops between two moves;
-    a Ctrl-C that came meanwhile is raised when the block ends."""
-    held = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+def recorded_interrupts() -> Iterator[list[int]]:
+    """While the block runs, Ctrl-C (SIGINT) is recorded in the yielded list instead of raising
+    KeyboardInterrupt, so no move is cut short; the previous handler comes back afterwards."""
+    presses: list[int] = []
+    previous = signal.signal(signal.SIGINT, lambda signum, _frame: presses.append(signum))
     try:
-        yield
+        yield presses
     finally:
-        signal.pthread_sigmask(signal.SIG_SETMASK, held)
+        signal.signal(signal.SIGINT, previous)
 
 
 def run_install(folder: Path, root: Path) -> int:
@@ -123,8 +128,6 @@ def run_install(folder: Path, root: Path) -> int:
         ).returncode
     except OSError:
         return CANNOT_RUN
-    except KeyboardInterrupt:  # the child got the Ctrl-C too, and may have stopped midway
-        return INTERRUPTED
 
 
 def roll_back(folder: Path, previous: Path, version: str, code: int) -> UpdateError:
@@ -181,19 +184,14 @@ def swap(folder: Path, fresh: Path, previous: Path, version: str) -> None:
         ) from None
 
 
-def swap_and_install(folder: Path, fresh: Path, previous: Path, version: str, root: Path) -> int:
-    """Swap the new release in and run its install; the install's exit code. A Ctrl-C held
-    back during the swap counts as an interrupted install (130), so the caller rolls back."""
-    swapped = False
-    try:
-        with no_interrupt():
-            swap(folder, fresh, previous, version)
-            swapped = True
-        return run_install(folder, root)
-    except KeyboardInterrupt:
-        if not swapped:  # the swap itself failed and put everything back
-            raise
-        return INTERRUPTED
+def within(path: Path, folder: Path) -> bool:
+    """`path` is `folder` or lies inside it, compared as files: each existing folder on its way
+    is checked with `samefile`, so another letter case (macOS), Unicode form or a symlink is
+    still the same folder, and a path that does not exist yet counts too."""
+    for step in (path, *path.parents):
+        if os.path.lexists(step) and os.path.samefile(step, folder):
+            return True
+    return False
 
 
 def refuse(folder: Path, root: Path, kept: list[str]) -> None:
@@ -209,10 +207,8 @@ def refuse(folder: Path, root: Path, kept: list[str]) -> None:
             "would move the project's routewise.toml, binding and miss log aside; update it "
             "with git, or unpack the release over it by hand"
         )
-    inside = Path(os.path.realpath(folder))
     for name in kept:
-        target = Path(os.path.realpath(root / name))
-        if inside == target or inside in target.parents:
+        if within(root / name, folder):
             raise UpdateError(
                 f"routewise.toml keeps {name} inside {folder.name}/, which update replaces; move "
                 f"it out of {folder.name}/ and change routewise.toml, then update"
@@ -235,21 +231,22 @@ def update(folder: Path, version: str, root: Path, kept: list[str]) -> str:
     refuse(folder, root, kept)
     fresh = folder.with_name(f"{folder.name}.new")
     previous = folder.with_name(f"{folder.name}.old")
-    download(version, fresh)
-    code = swap_and_install(folder, fresh, previous, version, root)
-    if code != 0:
-        error = UpdateError(f"v{version} did not install (exit {code})")
+    with recorded_interrupts() as presses:
+        download(version, fresh)
+        if presses:  # curl and tar may have finished before the Ctrl-C reached them
+            shutil.rmtree(fresh, ignore_errors=True)
+            raise UpdateError(
+                f"interrupted (Ctrl-C) before v{version} was swapped in; nothing changed"
+            )
+        swap(folder, fresh, previous, version)
+        code = INTERRUPTED if presses else run_install(folder, root)
+        if code != 0:
+            raise roll_back(folder, previous, version, code)
         try:
-            with no_interrupt():
-                error = roll_back(folder, previous, version, code)
-        except KeyboardInterrupt:  # held back during the rollback: the message matters more
-            pass
-        raise error
-    try:
-        shutil.rmtree(previous)
-    except OSError as err:  # installed all the same: say so, and what blocks the next update
-        return (
-            f"updated {folder.name}/ to v{version}, but cannot delete {previous} "
-            f"({err.strerror}): delete it before the next update"
-        )
+            shutil.rmtree(previous)
+        except OSError as err:  # installed all the same: say so, and what blocks the next update
+            return (
+                f"updated {folder.name}/ to v{version}, but cannot delete {previous} "
+                f"({err.strerror}): delete it before the next update"
+            )
     return f"updated {folder.name}/ to v{version}"

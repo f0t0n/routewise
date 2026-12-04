@@ -127,6 +127,23 @@ Raised with the maintainer: a git submodule (`.git` file) now needs `--project .
 
 Under the stopping rule, the Required fixes get one more round, scoped to the fix diff.
 
+**Review record, round 2 (2026-12-04, `auditor`, scoped to c6d06c3).**
+
+Required: the `kept` check compared `realpath` strings, so on a case-insensitive disk (macOS) `miss_log = "Routewise/misses.jsonl"` got past it, and so did another Unicode form.
+- Fix: `within()` compares as files, using `samefile` on each existing folder on the way, the way the home-folder check does.
+- Tests: a symlinked alias inside the project, always run; another letter case, which runs only on a case-insensitive file system (macOS host). The mutant `step == folder` is killed.
+
+Optional 2–5: the `pthread_sigmask` design still had windows where a `KeyboardInterrupt` escaped: in the mask call itself, inside `except`, and in `Popen`. Following the auditor's proposal, these are fixed by design:
+- For the whole update, a SIGINT handler only records the press. A child program gets the default handler back, so Ctrl-C still stops `curl`, `tar` or the new install, and their failure leads to "nothing changed" or a rollback.
+- A press recorded during the download ends in "interrupted …; nothing changed". A press recorded during the swap counts as an interrupted install (130) and rolls back.
+- No `KeyboardInterrupt` is raised anywhere in update, so `no_interrupt` and `swap_and_install` are gone. Tests use a real SIGINT during the download and during the swap.
+
+Nit 6: the release check refuses anything that is not a plain file or folder (a symlink, a pipe, a device), and an unreadable folder stops the run. Tested with a FIFO.
+
+Mutants killed: no press check after the download, no press check after the swap, a symlink-only check, and a path comparison instead of `samefile`.
+
+The Required fix gets one more round, scoped to this fix.
+
 ## Task 6: docs
 
 **Description:** README: the guarded install line, failure notes (`rmdir`, `rm -r`, `File exists`), the `git archive` local-clone line, the `uv` fallback, "Updating" as `routewise/update <version>` with rollback notes and the one-time note for 0.4.x and older, the command table with `uninstall`, the stand-ins section and "Safety" (`.git` refusal). ADOPT.md step 1 (uv). CHANGELOG `## Unreleased` lines. SPEC fold-in: Objective item 5, Tech Stack (POSIX `sh`), Commands, Project Structure, Safety rule S9's home check. `tests/test_release.py`: every `routewise/update X.Y.Z` in the README equals `version`, and the install line holds the `[ -f routewise/install ]` guard.
