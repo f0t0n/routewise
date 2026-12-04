@@ -20,7 +20,17 @@ from conftest import COPY, SHIPPED_DOCS
 
 VERSION = "0.5.0"
 URL = f"https://github.com/f0t0n/routewise/archive/refs/tags/v{VERSION}.tar.gz"
-CURL_ARGS = ["-q", "-fsSL", "--connect-timeout", "30", "--max-time", "600", URL]
+CURL_ARGS = [
+    "-q",
+    "-fsSL",
+    "--proto",
+    "=https",
+    "--connect-timeout",
+    "30",
+    "--max-time",
+    "600",
+    URL,
+]
 NEW_LINE = "A line only the new release has."
 # Records its arguments next to itself, then serves $STUB_TARBALL (if set) and exits with
 # $STUB_CURL_EXIT (default 0).
@@ -420,8 +430,144 @@ def test_an_old_folder_that_cannot_be_deleted_still_counts_as_updated(
 
     monkeypatch.setattr(updater.shutil, "rmtree", keep_old)
 
-    done = updater.update(old.project / "routewise", VERSION, old.project)
+    done = updater.update(old.project / "routewise", VERSION, old.project, [])
 
     assert done.startswith(f"updated routewise/ to v{VERSION}, but cannot delete")
     assert "delete it before the next update" in done
     assert (old.project / "routewise" / "NEXT-RELEASE").is_file()
+
+
+def test_when_rollback_fails_the_old_releases_place_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    f = folders(tmp_path)
+    f.folder.rename(f.previous)  # after the swap: the old release waits as .old
+    f.fresh.rename(f.folder)
+    real = Path.rename
+
+    def rename(self: Path, target: Path) -> Path:
+        if self == f.previous:
+            raise OSError(28, "No space left on device")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+
+    error = updater.roll_back(f.folder, f.previous, VERSION, 2)
+
+    assert f"it is in {f.previous}; move it back to {f.folder} by hand" in str(error)
+    assert (f.previous / "old-file").is_file()
+
+
+@pytest.mark.parametrize("missing", ["curl", "tar"])
+def test_a_missing_curl_or_tar_changes_nothing(old: SimpleNamespace, missing: str):
+    # a PATH with only what the run needs, minus `missing`
+    tools = old.stubs.parent / "tools"
+    tools.mkdir()
+    for name in ("dirname", "python3", "tar", "uv"):
+        found = shutil.which(name)
+        if found and name != missing:
+            (tools / name).symlink_to(found)
+    if missing != "curl":
+        (tools / "curl").symlink_to(old.stubs / "curl")
+    before = snapshot(old.project)
+
+    result = command(old, "update", VERSION, PATH=str(tools), STUB_TARBALL=str(pack(old.release)))
+
+    assert result.returncode == 2, result.stdout
+    assert f"cannot run {missing}" in result.stderr
+    assert result.stderr.rstrip().endswith("nothing changed")
+    assert snapshot(old.project) == before
+
+
+def test_a_release_without_its_lib_changes_nothing(old: SimpleNamespace):
+    shutil.rmtree(old.release / "lib")
+
+    download_fails(old, f"v{VERSION} has no install script", STUB_TARBALL=str(pack(old.release)))
+
+
+def test_ctrl_c_during_the_download_removes_the_new_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    def interrupted(_url: str, _target: Path) -> bool:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(updater, "fetch", interrupted)
+    target = tmp_path / "routewise.new"
+
+    with pytest.raises(KeyboardInterrupt):
+        updater.download(VERSION, target)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    ("setting", "inside"),
+    [
+        ('miss_log = "routewise/misses.jsonl"', "routewise/misses.jsonl"),
+        ('instructions = ["AGENTS.md", "routewise/NOTES.md"]', "routewise/NOTES.md"),
+    ],
+)
+def test_a_project_file_kept_inside_the_routewise_folder_is_refused(
+    old: SimpleNamespace, setting: str, inside: str
+):
+    toml = old.project / "routewise.toml"
+    key = setting.split(" = ")[0]
+    lines = [line for line in toml.read_text().splitlines() if not line.startswith(f"{key} =")]
+    toml.write_text("\n".join([setting, *lines]) + "\n")
+    assert command(old, "install").returncode == 0
+    (old.project / inside).write_text("the person's own text\n")
+
+    refused(old, f"routewise.toml keeps {inside} inside routewise/, which update replaces")
+
+
+def test_a_release_holding_a_symlink_changes_nothing(old: SimpleNamespace):
+    (old.release / "lib" / "elsewhere").symlink_to("/etc")
+
+    download_fails(
+        old, f"v{VERSION} holds a symlink (lib/elsewhere)", STUB_TARBALL=str(pack(old.release))
+    )
+
+
+def test_ctrl_c_during_the_swap_brings_the_old_release_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import signal
+
+    f = folders(tmp_path)
+    real = Path.rename
+
+    def fake_download(_version: str, target: Path) -> None:
+        target.mkdir(exist_ok=True)
+        (target / "install").write_text("#!/bin/sh\nexit 0\n")
+        (target / "install").chmod(0o755)
+
+    def rename(self: Path, target: Path) -> Path:
+        done = real(self, target)
+        if self == f.folder:  # the first move of the swap: Ctrl-C right after it
+            os.kill(os.getpid(), signal.SIGINT)
+        return done
+
+    shutil.rmtree(f.fresh)
+    monkeypatch.setattr(updater, "download", fake_download)
+    monkeypatch.setattr(Path, "rename", rename)
+
+    with pytest.raises(updater.UpdateError, match="did not install \\(exit 130\\)"):
+        updater.update(f.folder, VERSION, f.folder.parent, [])
+    assert (f.folder / "old-file").is_file()
+    assert not f.fresh.exists() and not f.previous.exists()
+
+
+def test_a_failed_delete_during_rollback_says_to_delete_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    f = folders(tmp_path)
+    f.folder.rename(f.previous)
+    f.fresh.rename(f.folder)
+
+    def busy(_path: Path, *_args: object, **_kwargs: object) -> None:
+        raise OSError(16, "Device or resource busy")
+
+    monkeypatch.setattr(updater.shutil, "rmtree", busy)
+
+    error = updater.roll_back(f.folder, f.previous, VERSION, 2)
+
+    assert f"delete {f.folder}, then move {f.previous} back to {f.folder}" in str(error)

@@ -581,7 +581,9 @@ def run(args: argparse.Namespace, command: str) -> tuple[int, str]:
     not_a_repo(root, HOME)
     plain_name(HOME)
     if command == "update":
-        return 0, f"routewise: {update.update(HOME, args.version, root)}"
+        chosen = settings.read(root) or Settings()
+        kept = [*chosen.instructions, chosen.miss_log]
+        return 0, f"routewise: {update.update(HOME, args.version, root, kept)}"
     plan = build_plan(root, command == "uninstall")
     writes, removes = changed(plan)
     if args.check:

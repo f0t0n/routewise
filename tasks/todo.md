@@ -97,9 +97,35 @@ Raised with the maintainer: a git submodule (`.git` file) now needs `--project .
 
 ## Checkpoint B: after Tasks 4–5
 
-- [ ] `make check` green.
-- [ ] `reviewer` and `auditor` on Tasks 4–5 (S1, S2, S5). Findings fixed or answered under the stopping rule; record in this file.
+- [x] `make check` green.
+- [ ] `reviewer` and `auditor` on Tasks 4–5 (S1, S2, S5). Findings fixed or answered under the stopping rule; record below.
 - [ ] Maintainer reviews before Phase 3.
+
+**Review record, round 1 (2026-12-04).**
+
+`reviewer`: two Required findings, both missing tests.
+- **R1:** `roll_back`'s own failure branch had no test. A test was added: when the old release cannot come back, the message names where it is.
+- **R2:** a missing `curl` or `tar` had no test. A test was added, parametrized for each program.
+- Optional findings, all done:
+  - Ctrl-C during the download removes `routewise.new`.
+  - The cleanup `rmtree(fresh)` calls use `ignore_errors`, so they cannot mask the `UpdateError`.
+  - A release must hold `lib/run.sh` as well as `install`.
+- Optional, answered: the Ctrl-C window between the two moves is now closed (see `auditor` 1).
+- Nit, answered: the `assert` on `curl.stdout` is a type narrowing, not a check.
+- Mutations: M1 (`curl` exit ignored), M2 (`code > 2`, `code == 1`) and M3 (no `rmtree` of `.new`) are killed. Killed as well: no self-install refusal, and no Ctrl-C cleanup.
+
+`auditor`: one Required finding. A successful update deleted a miss log or instruction file that `routewise.toml` keeps inside `routewise/`: the file moved into `.old`, and `.old` was deleted.
+- Fix: `update` now refuses before any download, naming the file and the fix (move it out and change `routewise.toml`). Tested for `miss_log` and `instructions`; the mutant is killed.
+
+`auditor` Optional findings, all done:
+- **1:** Ctrl-C is held back (`pthread_sigmask`) during the swap and the rollback. A Ctrl-C held back during the swap counts as an interrupted install (130) and rolls back. A test sends a real SIGINT between the two moves.
+- **3:** when the rollback's delete fails partway, the message says to delete the folder first, then move `.old` back. Tested.
+- **4:** `curl --proto =https`.
+- **5:** a release holding a symlink is refused before the swap (S5). Tested with a crafted tarball; the mutant is killed.
+
+`auditor` 2, answered: committing the code and its test together was already the plan; they are in one commit.
+
+Under the stopping rule, the Required fixes get one more round, scoped to the fix diff.
 
 ## Task 6: docs
 
