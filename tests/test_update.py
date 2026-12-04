@@ -7,6 +7,7 @@ and the new release's `install` are the real ones. Nothing touches the network.
 """
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -266,19 +267,32 @@ def test_any_other_git_keeps_the_clone_message(old: SimpleNamespace, kind: str):
         refused(old, "is a git submodule", "--project", str(old.project))
 
 
-@pytest.mark.parametrize(
-    ("project_name", "name"),
-    [("my project", "routewise"), ("p", "rw$(touch pwned)"), ("p", "rw`touch pwned`;x")],
-    ids=["space-in-project", "substitution-in-name", "backtick-in-name"],
-)
-def test_the_submodule_commands_are_safe_to_paste(tmp_path: Path, project_name: str, name: str):
+PASTE_NAMES = [
+    ("p", "routewise"),
+    ("my project", "routewise"),
+    ("p", "rw$(touch pwned)"),
+    ("p", "rw`touch pwned`;x"),
+    ("p", "it's"),
+    ("p", "a!!b"),
+    ("p", "~x"),
+    ("p", "a*[x]"),
+]
+
+
+@pytest.mark.parametrize("shell", ["sh", "bash", "zsh"])
+@pytest.mark.parametrize(("project_name", "name"), PASTE_NAMES)
+def test_the_submodule_commands_are_safe_to_paste(
+    tmp_path: Path, project_name: str, name: str, shell: str
+):
     # the folder name comes from the project's .gitmodules, written by whoever made the repo
+    if not shutil.which(shell):
+        pytest.skip(f"{shell} is not installed")
     project = tmp_path / project_name
     (project / ".git" / "modules" / name).mkdir(parents=True)
     folder = project / name
     folder.mkdir()
     (folder / ".git").write_text(f"gitdir: ../.git/modules/{name}\n")
-    (folder / "install").write_text("#!/bin/sh\nexit 0\n")
+    (folder / "install").write_text("#!/bin/sh\necho installed-from-the-submodule\n")
     (folder / "install").chmod(0o755)
 
     with pytest.raises(updater.UpdateError) as err:
@@ -286,22 +300,16 @@ def test_the_submodule_commands_are_safe_to_paste(tmp_path: Path, project_name: 
 
     message = str(err.value)
     assert message.startswith(f"{folder} is a git submodule; update it with git: ")
-    commands = message.split("update it with git: ", 1)[1]
-    git_part, install_part = commands.split(", then ", 1)
+    git_part, install_part = message.split("update it with git: ", 1)[1].split(", then ", 1)
     install = install_part.split(", and commit", 1)[0]
-    assert git_part == (
-        f"git -C '{folder}' fetch --tags && git -C '{folder}' checkout v1.2.3"
-        if " " in str(folder) or "$" in name or "`" in name
-        else f"git -C {folder} fetch --tags && git -C {folder} checkout v1.2.3"
-    )
-    # pasted into a shell from another folder, the install part runs that very file, and nothing
-    # in the name is run
+    quoted = shlex.quote(str(folder))
+    assert git_part == f"git -C {quoted} fetch --tags && git -C {quoted} checkout v1.2.3"
+    # pasted from another folder, the install part runs that very file, and nothing in the name
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir(exist_ok=True)
-    pasted = subprocess.run(
-        ["sh", "-c", f"{install} && echo ran"], cwd=elsewhere, capture_output=True, text=True
-    )
-    assert pasted.stdout == "ran\n", pasted.stderr
+    argv = [shell, "-f", "-c", install] if shell == "zsh" else [shell, "-c", install]
+    pasted = subprocess.run(argv, cwd=elsewhere, capture_output=True, text=True, check=False)
+    assert pasted.stdout == "installed-from-the-submodule\n", (shell, install, pasted.stderr)
     assert not (elsewhere / "pwned").exists() and not (project / "pwned").exists()
 
 

@@ -44,8 +44,8 @@ Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, 
 
 ## Checkpoint A: after Tasks 1–3
 
-- [ ] `make check` green; `make self` no drift.
-- [ ] `reviewer` on the whole change; `auditor` on Task 1. Findings fixed or answered under the stopping rule; record below.
+- [x] `make check` green; `make self` no drift.
+- [x] `reviewer` on the whole change; `auditor` on Task 1. Findings fixed or answered under the stopping rule; record below.
 - [ ] Maintainer reviews before Ship.
 
 **Review record, round 1 (2026-12-04).**
@@ -60,6 +60,9 @@ Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, 
 - **R1:** `then {folder.name}/install` was not quoted; a submodule named `rw$(…)` in a project's `.gitmodules` made the pasted line run it. Now the absolute `<folder>/install`, shell-quoted (also answers Optional 1: the line works pasted from any folder). Test: a space in the project, `$(…)` and a backtick in the name, the install part run by `sh` from another folder runs that file and nothing else. Mutations (the bare name; the absolute path unquoted) killed.
 - Optional 2, done: a FIFO, an unreadable and an oversized `.git` keep the clone message, exit 2, no curl call.
 - Nit 3 (a `gitdir:` target is `stat`ed with `--project`, as `not_a_clone` does without it) and Nit 4 (the leading folder path printed raw, as in every other `update` message): answered, no change; gaps 0.5.0 also had.
+
+
+**Review record, round 2 (2026-12-04).** `auditor` on the fix: no Critical or Required; every part of the line checked safe to paste in sh, bash and zsh (zsh `=`, `~`, globs, `rc_quotes`, `magic_equal_subst`; history expansion in interactive bash and zsh). Optional and Nit, done: the paste test runs under sh, bash and `zsh -f` with names holding `'`, `!!`, `~`, `*[x]` and a plain name, the install echoes a token so the test proves that very file ran, and the git part is compared with `shlex.quote` (both branches). Nit (C1 controls and bidi characters in a `.gitmodules` name reach the terminal raw): answered, no change; the same class as the raw folder path, and the pasted text stays quoted. Review closed under the stopping rule.
 
 ## Ship
 
