@@ -346,6 +346,7 @@ R15, decided 2026-12-04 (all proposals approved; assumptions N, O, P, Q hold):
 4. **No token in `update`.** Proposed: none, because the repo is public and an anonymous download has none of ai-library's token problems (curl version, `~/.curlrc`, a token on the command line). The day ai-library goes public, it can drop its token the same way.
 5. **Version.** 0.5.0: new commands, a removed flag and changed entry scripts.
 6. **The `ai-library/` copy in this repo.** It is untracked, but `make check` (ruff, shellcheck, gitleaks, pytest) would scan it during Build. Decided: the maintainer let the agent remove it; it was moved out of the repo (a copy for context only).
+7. **A git submodule (found in Build, 2026-12-04; the maintainer left the call to the agent).** A submodule puts a `.git` file in `routewise/`, so the default root is refused there too, and the message names `--project .`. The rule stays as written, for three reasons. A `.git` file can be a submodule (the parent is the project) or a worktree (it is not), and telling them apart means guessing. A refusal writes nothing and names the fix. ai-library has the same rule. `update` refuses a submodule anyway, since git updates it. The README says that a submodule installs with `routewise/install --project .`.
 
 Assumptions (correct any now):
 
