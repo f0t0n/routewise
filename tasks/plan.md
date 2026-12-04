@@ -18,7 +18,7 @@ routewise gets ai-library's command set and installer UX: `routewise/install` (k
 ## Task list
 
 ### Phase 1: commands and the Python finder
-- [ ] Task 1: `lib/run.sh`, and `install` and `bin/miss-log` as POSIX `sh` through it
+- [x] Task 1: `lib/run.sh`, and `install` and `bin/miss-log` as POSIX `sh` through it
 - [ ] Task 2: `routewise/uninstall`; `--uninstall` gone; per-command help
 - [ ] Task 3: root hardening (`.git` without `--project`; home folder as in ai-library)
 

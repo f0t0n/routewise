@@ -46,6 +46,9 @@ rendered from it on every run. Fill in [binding], re-run, then commit what route
 """
 
 
+COMMANDS = ("install",)
+
+
 class Fail(Exception):
     """A clear error for the user: printed on stderr, exit code 2."""
 
@@ -546,7 +549,11 @@ def run(args: argparse.Namespace) -> tuple[int, str]:
     return 0, report(plan, writes, removes, "write")
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str], command: str) -> int:
+    """Run `command` with `argv` (lib/run.sh passes the command first); return the exit code."""
+    if command not in COMMANDS:
+        print(f"routewise: unknown command {command!r}; run install", file=sys.stderr)
+        return 2
     args = parser().parse_args(argv)
     try:
         code, out = run(args)
@@ -561,4 +568,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[2:], sys.argv[1] if len(sys.argv) > 1 else ""))

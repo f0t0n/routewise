@@ -7,10 +7,10 @@ Plan: [plan.md](plan.md). Spec: [SPEC.md](../SPEC.md), R15, criterion 20. `make 
 **Description:** Port ai-library's `lib/run.sh`: find `python3 -E -s -B` at 3.11+, else `uv run --no-project --python '>=3.11' python -E -s -B` with the stderr note, else exit 2 with the hint; dispatch `install|uninstall|update` to `lib/install.py <command>`, `miss-log` to `lib/miss_log.py`, anything else exit 2. `install` and `bin/miss-log` become `#!/bin/sh` wrappers (check `lib/run.sh` exists, `exec` it with their name). `lib/install.py` reads the command from `argv[1]` (`main(argv, command)`); only `install` exists yet. Makefile shellcheck covers `lib/run.sh`.
 
 **Acceptance criteria:**
-- [ ] `install --help`, an install, `--check`, and `bin/miss-log report` work under `dash`, `bash`, `zsh --emulate sh` and `/bin/sh` (a missing shell skips).
-- [ ] With a `python3` stub older than 3.11 first on `PATH`: a `uv` stub runs the command and the note is on stderr; without `uv`, exit 2 with the hint.
-- [ ] A missing `lib/run.sh` gives `routewise: … is missing; run this from inside the routewise folder`, exit 2.
-- [ ] No `__pycache__` appears in `routewise/` after a run; every existing test is green.
+- [x] `install --help`, an install, `--check`, and `bin/miss-log report` work under `dash`, `bash`, `zsh --emulate sh` and `/bin/sh` (a missing shell skips).
+- [x] With a `python3` stub older than 3.11 first on `PATH`: a `uv` stub runs the command and the note is on stderr; without `uv`, exit 2 with the hint.
+- [x] A missing `lib/run.sh` gives `routewise: … is missing; run this from inside the routewise folder`, exit 2.
+- [x] No `__pycache__` appears in `routewise/` after a run; every existing test is green.
 
 **Verification:** `uv run pytest tests/test_entry.py tests/test_install.py tests/test_miss_log.py`; `make check`.
 

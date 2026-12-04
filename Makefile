@@ -8,7 +8,7 @@ test:
 lint:
 	uv tool run ruff check .
 	uv tool run ruff format --check .
-	shellcheck install bin/miss-log .githooks/pre-commit
+	shellcheck install bin/miss-log lib/run.sh .githooks/pre-commit
 
 # Runs pyright inside the project environment so it resolves pytest.
 typecheck:

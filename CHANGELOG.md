@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `routewise/install` and `routewise/bin/miss-log` are POSIX `sh` scripts that run through one shared `lib/run.sh`, as in ai-library (spec R15). It runs Python 3.11 or newer as `python3`, or, when `python3` is older, through [uv](https://docs.astral.sh/uv/) if you have it (uv may download a Python first, and says so). With neither, it exits 2 with a hint. Python now runs with `-E -s`, so `PYTHONPATH`, other `PYTHON*` variables and user site-packages can no longer replace a module routewise imports.
+
 ## 0.4.0 (2026-11-18)
 
 - `ROUTING-BINDING.md` is generated: rendered on every run from the shipped roles, the harness map and `[binding]` in `routewise.toml`, with a marker as its first line (spec R14). A new role or a changed tier reaches the binding with the update; there is no hand edit. The "Installed" date line is gone (git history has it), and the role rows give tier and effort only (the rules spec gives the reasons).
