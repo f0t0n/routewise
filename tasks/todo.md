@@ -46,7 +46,7 @@ Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, 
 
 - [x] `make check` green; `make self` no drift.
 - [x] `reviewer` on the whole change; `auditor` on Task 1. Findings fixed or answered under the stopping rule; record below.
-- [ ] Maintainer reviews before Ship.
+- [x] Maintainer reviews before Ship (approved 2026-12-04).
 
 **Review record, round 1 (2026-12-04).**
 
@@ -66,7 +66,9 @@ Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, 
 
 ## Ship
 
-- [ ] `pyproject.toml`, `uv.lock` and README install block at 0.5.1; `CHANGELOG.md` "Unreleased" becomes `## 0.5.1 (date)`.
-- [ ] `tasks/release-0.5.1.md` (for users: what changed, `routewise/update 0.5.1`), checked by `reviewer`; archive contents checked (R1).
-- [ ] Commit `build: release 0.5.1`; tag `v0.5.1` on request.
-- [ ] `tmp/publish-0.5.1.sh`: push main and tag, `gh release create`, then a live check in a throwaway project in zsh: 0.5.0 → `routewise/update 0.5.1`, the submodule refusal message, the archive README quoted; logs to `tmp/output.txt`.
+- [x] `pyproject.toml`, `uv.lock` and README install block at 0.5.1; `CHANGELOG.md` "Unreleased" becomes `## 0.5.1 (date)`.
+- [x] `tasks/release-0.5.1.md` (for users: what changed, `routewise/update 0.5.1`), checked by `reviewer`; archive contents checked (R1).
+- [x] Commit `build: release 0.5.1`; tag `v0.5.1`.
+- [x] `tmp/publish-0.5.1.sh`: push main and tag, `gh release create`, then a live check in a throwaway project in zsh: 0.5.0 → `routewise/update 0.5.1`, the submodule refusal message, the archive README quoted; logs to `tmp/output.txt`.
+
+**Release notes check (2026-12-04).** `reviewer`: approve, no Critical or Required. Optional: the claim that the 0.5.0 notes on GitHub were fixed is confirmed by the zsh-fix publish run (8/8, release body holds the quoted line); "nothing to change" narrowed to an up-to-date 0.5.0 project. Nit: the CHANGELOG uses the message's "commit the new submodule commit". Archive top level checked: `ADOPT.md CHANGELOG.md LICENSE README.md bin harness.toml install lib roles spec templates uninstall update`.

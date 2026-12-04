@@ -20,12 +20,12 @@ Three small changes after 0.5.0: the release archive carries the zsh-safe README
 - [x] Task 3: host steps as a script in `AGENTS.md`; `/tmp/` in `.gitignore` (R16 bullet 3)
 
 ### Checkpoint A (after Tasks 1–3)
-- [ ] `make check` green; `make self` no drift
-- [ ] `reviewer` on the whole change, `auditor` on Task 1; mutation suggestions run; stopping rule
-- [ ] Maintainer reviews before Ship
+- [x] `make check` green; `make self` no drift
+- [x] `reviewer` on the whole change, `auditor` on Task 1; mutation suggestions run; stopping rule
+- [x] Maintainer reviews before Ship
 
 ### Ship
-- [ ] Version 0.5.1, dated `CHANGELOG.md`, `tasks/release-0.5.1.md` checked by `reviewer`, archive checked, tag on request; `tmp/publish-0.5.1.sh` for the maintainer (push, release, live check: `routewise/update 0.5.1` from 0.5.0 in zsh, the submodule refusal message, the archive README)
+- [x] Version 0.5.1, dated `CHANGELOG.md`, `tasks/release-0.5.1.md` checked by `reviewer`, archive checked, tag on request; `tmp/publish-0.5.1.sh` for the maintainer (push, release, live check: `routewise/update 0.5.1` from 0.5.0 in zsh, the submodule refusal message, the archive README)
 
 ## Risks and mitigations
 
