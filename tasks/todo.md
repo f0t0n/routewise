@@ -226,8 +226,10 @@ The manual says the same: "Protocols denied by --proto are not overridden by [--
 **Description:** README: the submodule note says it runs as usual (update with git); Safety's `.git` bullet names the submodule exception. CHANGELOG: replace the submodule sentence and the "agents' miss-log calls are refused" limit. SPEC: decision 7 fold-in already written in Define; `(draft, awaiting approval)` dropped once approved. ai-library backlog text for the maintainer.
 
 **Acceptance criteria:**
-- [ ] No doc says a submodule needs `--project` or that its miss-log calls are refused.
-- [ ] `make check` green.
+- [x] No doc says a submodule needs `--project` or that its miss-log calls are refused.
+- [x] `make check` green.
+
+**Done:** README (install step 1, Safety), CHANGELOG, SPEC S9; `test_no_doc_says_a_submodule_needs_project_or_loses_its_miss_log`. `make check`: 1401 passed, 1 skipped.
 
 **Dependencies:** Task 7. **Files:** `README.md`, `CHANGELOG.md`, `SPEC.md`. **Scope:** XS.
 

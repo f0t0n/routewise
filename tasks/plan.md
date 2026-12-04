@@ -44,7 +44,7 @@ routewise gets ai-library's command set and installer UX: `routewise/install` (k
 - [x] `reviewer` on the doc diff
 ### Phase 4: submodule (decision 7 reversed, 2026-12-04)
 - [x] Task 7: `paths.not_a_clone` accepts a submodule of the folder above; tests, including a real `git submodule add`
-- [ ] Task 8: README, CHANGELOG, SPEC decision 7 fold-in; release notes mention it
+- [x] Task 8: README, CHANGELOG, SPEC decision 7 fold-in; release notes mention it
 
 ### Checkpoint D
 - [ ] `make check` green; `auditor` on Tasks 7–8 (S9); `reviewer` on the doc diff; stopping rule

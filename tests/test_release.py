@@ -155,3 +155,11 @@ def test_the_one_time_update_from_0_4_fetches_over_https_and_checks_before_delet
     assert len(chains) == 1, chains
     assert "curl -fsSL --proto =https --proto-redir =https " in chains[0]
     assert "&& [ -f routewise.new/install ] && rm -rf routewise &&" in chains[0]
+
+
+def test_no_doc_says_a_submodule_needs_project_or_loses_its_miss_log():
+    """R15 decision 7: a submodule of the project runs with the default root."""
+    stale = ("misses go unlogged", "miss-log calls are refused", "submodule holds `.git` too")
+    for doc in ("README.md", "CHANGELOG.md", "ADOPT.md"):
+        text = (HOME / doc).read_text(encoding="utf-8")
+        assert [s for s in stale if s in text] == [], doc
