@@ -23,7 +23,7 @@ Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, 
 **Description:** A test reads `README.md` from `git archive HEAD` and asserts the quoted `--proto '=https' --proto-redir '=https'`, no unquoted `--proto =https`, and that its pasted lines pass the existing shell-matrix check. Passes on HEAD already; it must fail on `v0.5.0`'s archive (checked by hand once, recorded below).
 
 **Acceptance criteria:**
-- [ ] The test passes on HEAD and fails when pointed at `v0.5.0`.
+- [x] The test passes on HEAD and fails when pointed at `v0.5.0` (checked 2026-12-04: `--proto =https` found in `v0.5.0:README.md`, and zsh stops with `zsh:1: https not found`).
 
 **Verification:** `uv run pytest tests/test_release.py`; `make check`.
 

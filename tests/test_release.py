@@ -166,25 +166,35 @@ def test_no_doc_says_a_submodule_needs_project_or_loses_its_miss_log():
         assert [s for s in stale if s in text] == [], doc
 
 
+def download_lines(text: str) -> list[str]:
+    """The copy-paste download lines in `text` (a README or release notes)."""
+    return [
+        line for line in text.splitlines() if line.startswith("mkdir routewise") and "curl " in line
+    ]
+
+
 def pasted_chains() -> list[tuple[str, str]]:
     """Every copy-paste download line in the README and the release notes, with its file."""
     found = []
     for doc in [HOME / "README.md", *sorted((HOME / "tasks").glob("release-*.md"))]:
         if doc.name < "release-0.5.0.md" and doc.name != "README.md":
             continue  # older notes are history; 0.5.0 is the first with these flags
-        for line in doc.read_text(encoding="utf-8").splitlines():
-            if line.startswith("mkdir routewise") and "curl " in line:
-                found.append((doc.name, line))
+        found += [(doc.name, line) for line in download_lines(doc.read_text(encoding="utf-8"))]
     return found
 
 
-@pytest.mark.parametrize("shell", ["sh", "bash", "dash", "zsh"])
-def test_the_pasted_download_lines_work_in_every_common_shell(shell: str):
-    """A person pastes these lines into their own shell. zsh turns an unquoted `=https` into the
-    path of a command named `https` and stops the line (found on 0.5.0's release notes)."""
-    if not shutil.which(shell):
-        pytest.skip(f"{shell} is not installed")
-    chains = pasted_chains()
+def archived_readme(ref: str = "HEAD") -> list[tuple[str, str]]:
+    """The download lines of the README inside `git archive <ref>`, the copy a release ships
+    (spec R16: the v0.5.0 archive kept the unquoted line after main was fixed)."""
+    if not (HOME / ".git").exists():
+        pytest.skip("not a git checkout (for example an extracted archive)")
+    text = git("show", f"{ref}:README.md")
+    assert git("archive", "--format=tar", ref, "README.md"), "README.md is not in the archive"
+    return [(f"{ref}:README.md", line) for line in download_lines(text)]
+
+
+def check_in_shell(shell: str, chains: list[tuple[str, str]]) -> None:
+    """Each line's curl call, run in `shell` with `curl` stubbed, gets the https-only flags."""
     assert chains, "no download line found"
     for doc, line in chains:
         command = "curl " + line.split("curl ", 1)[1].split(" | ", 1)[0]
@@ -195,3 +205,22 @@ def test_the_pasted_download_lines_work_in_every_common_shell(shell: str):
             *("-fsSL", "--proto", "=https", "--proto-redir", "=https"),
             "https://github.com/f0t0n/routewise/archive/refs/tags/v0.5.0.tar.gz",
         ], (doc, shell, done.stdout)
+
+
+@pytest.mark.parametrize("shell", ["sh", "bash", "dash", "zsh"])
+def test_the_pasted_download_lines_work_in_every_common_shell(shell: str):
+    """A person pastes these lines into their own shell. zsh turns an unquoted `=https` into the
+    path of a command named `https` and stops the line (found on 0.5.0's release notes)."""
+    if not shutil.which(shell):
+        pytest.skip(f"{shell} is not installed")
+    check_in_shell(shell, pasted_chains())
+
+
+@pytest.mark.parametrize("shell", ["sh", "bash", "dash", "zsh"])
+def test_the_released_readme_works_in_every_common_shell(shell: str):
+    """The README a release download holds, not only the one on main (spec R16)."""
+    if not shutil.which(shell):
+        pytest.skip(f"{shell} is not installed")
+    chains = archived_readme()
+    assert not [line for _, line in chains if "--proto =https" in line], chains
+    check_in_shell(shell, chains)
