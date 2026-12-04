@@ -211,11 +211,13 @@ The manual says the same: "Protocols denied by --proto are not overridden by [--
 **Description:** `paths.not_a_clone(home)` keeps refusing any `.git` except a submodule of `home.parent`: `home/.git` a regular file (lstat), at most 4 KiB, exactly one line `gitdir: <path>` (UTF-8, trailing newline allowed); `<path>` resolved from `home` (relative or absolute) with `os.path.realpath`; the root's git dir is `home.parent/.git` if a folder, else the `gitdir:` of that file read by the same parser (no further hops); accept only when the resolved gitdir is strictly inside `realpath(rootgit)/modules`, compared by path parts after realpath (not by string prefix). Any read or parse error refuses with the clone message. `update.refuse` is unchanged.
 
 **Acceptance criteria:**
-- [ ] A real `git submodule add` of a routewise copy at a project root: `routewise/install`, `routewise/bin/miss-log add`, `routewise/install --check` and `routewise/uninstall` run with no `--project` (skipped when `git` is missing); `routewise/update` still refuses.
-- [ ] Hand-made cases refused with the clone message and nothing written: worktree gitdir, gitdir outside `modules/`, gitdir equal to `modules/`, `modules/../x` escape, symlinked `.git`, empty, two-line, oversized, non-UTF-8 and unreadable `.git` file, root without `.git`, `.git` folder (as before). Accepted: root `.git` as a file whose gitdir holds `modules/routewise`.
-- [ ] Mutants: drop the `modules` part, compare with string `startswith`, follow a `.git` symlink: each fails a test.
+- [x] A real `git submodule add` of a routewise copy at a project root: `routewise/install`, `routewise/bin/miss-log add`, `routewise/install --check` and `routewise/uninstall` run with no `--project` (skipped when `git` is missing); `routewise/update` still refuses.
+- [x] Hand-made cases refused with the clone message and nothing written: worktree gitdir, gitdir outside `modules/`, gitdir equal to `modules/`, `modules/../x` escape, symlinked `.git`, empty, two-line, oversized, non-UTF-8 and unreadable `.git` file, root without `.git`, `.git` folder (as before). Accepted: root `.git` as a file whose gitdir holds `modules/routewise`.
+- [x] Mutants: drop the `modules` part, compare with string `startswith`, follow a `.git` symlink: each fails a test.
 
 **Verification:** `uv run pytest tests/test_paths.py tests/test_install.py -k "clone or submodule"`; `make check`.
+
+**Done:** `paths.gitdir_of` and `paths.is_submodule_of_parent`; 26 unit cases in `tests/test_paths.py` (every refused gitdir names an existing folder, so only the `modules/` rule refuses it) and a real `git submodule add` end to end in `tests/test_install.py`. Mutants killed: no `modules` part, string prefix, `os.stat` (follows a link), `modules/` itself accepted, `normpath` for `realpath`, no size limit, several lines. `make check`: 1400 passed, 1 skipped.
 
 **Dependencies:** Checkpoint C. **Files:** `lib/paths.py`, `tests/test_paths.py`, `tests/test_install.py`. **Scope:** S.
 

@@ -87,3 +87,130 @@ def test_folders_above_home_as_written_are_guarded(monkeypatch: pytest.MonkeyPat
 
     assert paths.is_home_or_above(tmp_path / "users")
     assert paths.is_home_or_above(tmp_path / "real")
+
+
+# --- a submodule of the folder above runs with the default root (R15 decision 7) ----------
+
+
+def checkout(tmp_path: Path, gitfile: str | bytes | None, root_git: str = "dir") -> Path:
+    """A project root with `routewise/` inside; `routewise/.git` holds `gitfile`, and the
+    root's own `.git` is a folder (`dir`), a `gitdir:` file (`file`) or missing (`none`)."""
+    root = tmp_path / "app"
+    home = root / "routewise"
+    home.mkdir(parents=True)
+    if root_git == "dir":
+        # every folder a refused gitdir may name exists, so only the modules/ rule refuses it
+        for folder in ("modules/routewise", "worktrees/routewise", "modulesx/routewise"):
+            (root / ".git" / folder).mkdir(parents=True)
+        (root / "routewise-gitdir").mkdir()
+    elif root_git == "file":
+        (tmp_path / "outer" / "modules" / "app" / "modules" / "routewise").mkdir(parents=True)
+        (root / ".git").write_text(f"gitdir: {tmp_path}/outer/modules/app\n")
+    if gitfile is not None:
+        data = gitfile.encode() if isinstance(gitfile, str) else gitfile
+        (home / ".git").write_bytes(data)
+    return home
+
+
+def refused(home: Path) -> bool:
+    try:
+        paths.not_a_clone(home)
+    except paths.PathError as err:
+        assert "is a clone of the routewise repo" in str(err)
+        return True
+    return False
+
+
+def test_a_submodule_of_the_folder_above_is_accepted(tmp_path: Path):
+    assert not refused(checkout(tmp_path, "gitdir: ../.git/modules/routewise\n"))
+
+
+def test_a_submodule_without_a_trailing_newline_is_accepted(tmp_path: Path):
+    assert not refused(checkout(tmp_path, "gitdir: ../.git/modules/routewise"))
+
+
+def test_an_absolute_submodule_gitdir_is_accepted(tmp_path: Path):
+    gitdir = tmp_path / "app" / ".git" / "modules" / "routewise"
+    assert not refused(checkout(tmp_path, f"gitdir: {gitdir}\n"))
+
+
+def test_a_submodule_of_a_root_whose_git_is_a_file_is_accepted(tmp_path: Path):
+    gitdir = tmp_path / "outer" / "modules" / "app" / "modules" / "routewise"
+    assert not refused(checkout(tmp_path, f"gitdir: {gitdir}\n", root_git="file"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "gitdir: /elsewhere/routewise/.git/worktrees/wt\n",  # a worktree of a clone
+        "gitdir: ../.git/worktrees/routewise\n",  # in the root's git dir, not under modules/
+        "gitdir: ../.git/modules\n",  # modules/ itself
+        "gitdir: ../.git/modules/../routewise\n",  # escapes modules/
+        "gitdir: ../.git/modulesx/routewise\n",  # only a string prefix of modules/
+        "gitdir: ../.git\n",
+        "gitdir: ../routewise-gitdir\n",  # a --separate-git-dir beside the folder
+        "",
+        "\n",
+        "gitdir:\n",
+        "gitdir: ../.git/modules/routewise\ngitdir: ../.git/modules/routewise\n",
+        "GITDIR: ../.git/modules/routewise\n",
+        "../.git/modules/routewise\n",
+    ],
+)
+def test_other_git_files_are_refused(tmp_path: Path, text: str):
+    assert refused(checkout(tmp_path, text))
+
+
+def test_a_non_utf8_git_file_is_refused(tmp_path: Path):
+    assert refused(checkout(tmp_path, b"gitdir: ../.git/modules/\xff\n"))
+
+
+def test_an_oversized_git_file_is_refused(tmp_path: Path):
+    padded = "gitdir: ../.git/modules/routewise" + "/." * 2100 + "\n"
+    assert refused(checkout(tmp_path, padded))
+
+
+def test_an_unreadable_git_file_is_refused(tmp_path: Path):
+    home = checkout(tmp_path, "gitdir: ../.git/modules/routewise\n")
+    (home / ".git").chmod(0)
+    try:
+        if os.access(home / ".git", os.R_OK):
+            pytest.skip("running as root: chmod does not stop reads")
+        assert refused(home)
+    finally:
+        (home / ".git").chmod(0o644)
+
+
+def test_a_submodule_file_without_a_git_in_the_folder_above_is_refused(tmp_path: Path):
+    assert refused(checkout(tmp_path, "gitdir: ../.git/modules/routewise\n", root_git="none"))
+
+
+def test_a_symlinked_git_file_is_refused(tmp_path: Path):
+    home = checkout(tmp_path, None)
+    (tmp_path / "real-git").write_text("gitdir: ../.git/modules/routewise\n")
+    (home / ".git").symlink_to(tmp_path / "real-git")
+    assert refused(home)
+
+
+def test_a_git_folder_is_still_refused(tmp_path: Path):
+    home = checkout(tmp_path, None)
+    (home / ".git").mkdir()
+    assert refused(home)
+
+
+def test_a_gitdir_reached_through_a_link_out_of_modules_is_refused(tmp_path: Path):
+    # modules/routewise is a link to a folder outside the root's git dir
+    home = checkout(tmp_path, "gitdir: ../.git/modules/elsewhere\n")
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "app" / ".git" / "modules" / "elsewhere").symlink_to(tmp_path / "outside")
+    assert refused(home)
+
+
+def test_a_root_git_file_that_points_nowhere_valid_is_refused(tmp_path: Path):
+    home = checkout(tmp_path, "gitdir: ../.git/modules/routewise\n", root_git="none")
+    (tmp_path / "app" / ".git").write_text("not a gitdir line\n")
+    assert refused(home)
+
+
+def test_no_git_at_all_is_not_a_clone(tmp_path: Path):
+    assert not refused(checkout(tmp_path, None))

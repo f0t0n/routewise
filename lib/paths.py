@@ -8,6 +8,7 @@ project.
 
 import os
 import pwd
+import stat
 from pathlib import Path, PurePosixPath
 
 
@@ -129,10 +130,48 @@ def is_home_or_above(root: Path) -> bool:
     return False
 
 
+GITFILE_LIMIT = 4096  # a real `gitdir:` line is far shorter
+
+
+def gitdir_of(folder: Path) -> Path | None:
+    """The git dir a `<folder>/.git` file names, resolved through symlinks, or None when that
+    is not a plain file of one `gitdir: <path>` line naming a folder (never raises)."""
+    gitfile = folder / ".git"
+    try:
+        if not stat.S_ISREG(os.lstat(gitfile).st_mode) or os.path.getsize(gitfile) > GITFILE_LIMIT:
+            return None
+        lines = gitfile.read_bytes().decode("utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if len(lines) != 1 or not lines[0].startswith("gitdir: ") or not lines[0][8:].strip():
+        return None
+    target = Path(os.path.realpath(folder / lines[0][8:].strip()))
+    return target if target.is_dir() else None
+
+
+def is_submodule_of_parent(home: Path) -> bool:
+    """`home` is a git submodule of the folder above it (spec R15 decision 7): its `.git` file
+    names a git dir strictly inside the parent's git dir, under `modules/`. A worktree, a
+    clone and `--separate-git-dir` name other places; no `git` program is run."""
+    gitdir = gitdir_of(home)
+    root_git = home.parent / ".git"
+    if gitdir is None or not os.path.lexists(root_git):
+        return False
+    if stat.S_ISDIR(os.lstat(root_git).st_mode):
+        parent_git: Path | None = Path(os.path.realpath(root_git))
+    else:
+        parent_git = gitdir_of(home.parent)
+    if parent_git is None:
+        return False
+    modules = parent_git / "modules"
+    return gitdir != modules and gitdir.is_relative_to(modules)
+
+
 def not_a_clone(home: Path) -> None:
     """Refuse the default root of a routewise folder that is a git clone (spec R15): that is
-    the repo itself, and the folder above it is not a project."""
-    if os.path.lexists(home / ".git"):
+    the repo itself, and the folder above it is not a project. A submodule of the folder
+    above is not a clone: that folder is the project that added it."""
+    if os.path.lexists(home / ".git") and not is_submodule_of_parent(home):
         raise PathError(
             f"{home} is a clone of the routewise repo, not an installed copy, so its parent is "
             "not a project; pass --project DIR (./install --project . to install on this repo)"

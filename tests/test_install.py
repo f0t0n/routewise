@@ -1529,3 +1529,59 @@ def test_s9_miss_log_in_a_clone_refuses_the_default_root(project: Path):
     assert CLONE in result.stderr
     assert snapshot(project) == before
     assert explicit.returncode == 0, explicit.stderr
+
+
+def git_submodule(tmp_path: Path, project: Path) -> Path:
+    """`project` as a git repo with its `routewise/` copy turned into a real submodule."""
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.invalid",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.invalid",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }
+
+    def git(*args: str, cwd: Path) -> None:
+        subprocess.run(
+            ["git", "-c", "protocol.file.allow=always", "-c", "init.defaultBranch=main", *args],
+            cwd=cwd,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+
+    source = tmp_path / "routewise-source"
+    (project / "routewise").rename(source)
+    git("init", "-q", cwd=source)
+    git("add", "-A", cwd=source)
+    git("commit", "-q", "-m", "release", cwd=source)
+    git("init", "-q", cwd=project)
+    git("submodule", "add", "-q", str(source), "routewise", cwd=project)
+    return project
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_s9_a_real_submodule_runs_with_the_default_root(project: Path, tmp_path: Path):
+    git_submodule(tmp_path, project)
+    assert (project / "routewise" / ".git").is_file()
+
+    installed = run(project, "install")
+    checked = run(project, "install", "--check")
+    logged = run(
+        project,
+        "bin/miss-log",
+        *("add", "--mode", "dev", "--role", "reviewer", "--task", "review"),
+        *("--what", "missed a None check"),
+    )
+    updated = run(project, "update", "0.5.0")
+    removed = run(project, "uninstall")
+
+    assert installed.returncode == 0, installed.stderr
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    assert logged.returncode == 0, logged.stderr
+    assert updated.returncode == 2
+    assert "is a clone of the routewise repo; update it with git" in updated.stderr
+    assert removed.returncode == 0, removed.stderr
+    assert not (project / ".claude" / "agents" / "reviewer.md").exists()
