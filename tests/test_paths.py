@@ -230,16 +230,27 @@ def test_a_git_file_that_is_a_named_pipe_is_refused_without_blocking(tmp_path: P
     assert refused(home)
 
 
-def test_a_gitdir_that_cannot_be_checked_is_refused_not_raised(
+def test_a_gitdir_with_a_nul_byte_is_refused_not_raised(tmp_path: Path):
+    assert refused(checkout(tmp_path, "gitdir: ../.git/modules/route\x00wise\n"))
+
+
+def test_a_git_file_whose_read_comes_back_short_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    home = checkout(tmp_path, "gitdir: ../.git/modules/routewise\n")
-
-    def denied(_path: object) -> bool:
-        raise PermissionError(13, "Permission denied")
-
-    monkeypatch.setattr(paths.os.path, "isdir", denied)
+    # a valid first line, then more: over the limit, though a short read returns only the line
+    line = b"gitdir: ../.git/modules/routewise\n"
+    home = checkout(tmp_path, line + b"x" * 5000)
+    real_read = os.read
+    monkeypatch.setattr(paths.os, "read", lambda fd, _n: real_read(fd, len(line)))
     assert refused(home)
+
+
+def test_a_git_file_of_exactly_the_limit_is_read(tmp_path: Path):
+    line = "gitdir: ../.git/modules/routewise"
+    padded = line + "/." * ((paths.GITFILE_LIMIT - len(line) - 1) // 2)
+    padded += "/" * (paths.GITFILE_LIMIT - len(padded) - 1) + "\n"
+    assert len(padded.encode()) == paths.GITFILE_LIMIT
+    assert not refused(checkout(tmp_path, padded))
 
 
 def test_a_worktree_of_the_submodule_counts_as_the_submodule(tmp_path: Path):

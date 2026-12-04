@@ -140,12 +140,14 @@ def read_gitfile(path: Path) -> bytes | None:
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(path, flags)
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > GITFILE_LIMIT:
             return None
         data = os.read(fd, GITFILE_LIMIT + 1)
     finally:
         os.close(fd)
-    return data if len(data) <= GITFILE_LIMIT else None
+    # a short read (a network file system, a writer at work) is refused, never half-parsed
+    return data if len(data) == info.st_size else None
 
 
 def gitdir_of(folder: Path) -> Path | None:
@@ -160,7 +162,7 @@ def gitdir_of(folder: Path) -> Path | None:
             return None
         target = Path(os.path.realpath(folder / lines[0][8:].strip()))
         return target if os.path.isdir(target) else None
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError, ValueError):  # ValueError: a NUL byte in the path
         return None
 
 
