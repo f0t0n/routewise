@@ -198,8 +198,66 @@ def refused(old: SimpleNamespace, message: str, *args: str) -> None:
 def test_a_clone_is_refused(old: SimpleNamespace):
     (old.project / "routewise" / ".git").mkdir()
 
-    refused(
-        old, "is a clone of the routewise repo; update it with git", "--project", str(old.project)
+    refused(old, CLONE, "--project", str(old.project))
+
+
+CLONE = "is a clone of the routewise repo; update it with git"
+
+
+def submodule_message(folder: Path, version: str) -> str:
+    return (
+        f"routewise: {folder} is a git submodule; update it with git: git -C {folder} fetch "
+        f"--tags && git -C {folder} checkout v{version}, then routewise/install, and commit the "
+        "new submodule commit"
+    )
+
+
+def test_a_submodule_is_refused_with_the_git_commands(old: SimpleNamespace):
+    # what `git submodule add` writes (spec R16): the project's git dir holds the submodule's
+    (old.project / ".git" / "modules" / "routewise").mkdir(parents=True)
+    (old.project / "routewise" / ".git").write_text("gitdir: ../.git/modules/routewise\n")
+
+    refused(old, submodule_message(old.project / "routewise", VERSION))
+    refused(old, submodule_message(old.project / "routewise", VERSION), "--project", ".")
+
+
+@pytest.mark.parametrize("kind", ["folder", "worktree", "malformed", "symlink", "elsewhere"])
+def test_any_other_git_keeps_the_clone_message(old: SimpleNamespace, kind: str):
+    git = old.project / "routewise" / ".git"
+    (old.project / ".git" / "modules" / "routewise").mkdir(parents=True)
+    (old.project / ".git" / "worktrees" / "w").mkdir(parents=True)
+    if kind == "folder":
+        git.mkdir()
+    elif kind == "worktree":
+        git.write_text("gitdir: ../.git/worktrees/w\n")
+    elif kind == "malformed":
+        git.write_text("gitdir ../.git/modules/routewise\n")
+    elif kind == "symlink":
+        (old.project / "sub.git").write_text("gitdir: .git/modules/routewise\n")
+        git.symlink_to(old.project / "sub.git")
+    else:
+        git.write_text(f"gitdir: {old.home}\n")
+
+    refused(old, CLONE, "--project", str(old.project))
+    with pytest.raises(AssertionError):
+        refused(old, "is a git submodule", "--project", str(old.project))
+
+
+def test_the_submodule_commands_quote_a_folder_with_a_space(tmp_path: Path):
+    project = tmp_path / "my project"
+    (project / ".git" / "modules" / "routewise").mkdir(parents=True)
+    folder = project / "routewise"
+    folder.mkdir()
+    (folder / ".git").write_text("gitdir: ../.git/modules/routewise\n")
+
+    with pytest.raises(updater.UpdateError) as err:
+        updater.refuse(folder, project, [], "1.2.3")
+
+    quoted = f"'{folder}'"
+    assert str(err.value) == (
+        f"{folder} is a git submodule; update it with git: git -C {quoted} fetch --tags && "
+        f"git -C {quoted} checkout v1.2.3, then routewise/install, and commit the new submodule "
+        "commit"
     )
 
 
@@ -635,8 +693,10 @@ def test_kept_paths_are_compared_as_files(tmp_path: Path):
     (root / "alias").symlink_to(folder, target_is_directory=True)
 
     with pytest.raises(updater.UpdateError, match="keeps alias/log.jsonl inside routewise/"):
-        updater.refuse(folder, root, ["alias/log.jsonl"])
-    updater.refuse(folder, root, ["routewise-notes/log.jsonl", "logs/x.jsonl"])  # no refusal
+        updater.refuse(folder, root, ["alias/log.jsonl"], VERSION)
+    updater.refuse(
+        folder, root, ["routewise-notes/log.jsonl", "logs/x.jsonl"], VERSION
+    )  # no refusal
 
 
 @pytest.mark.parametrize(
@@ -654,7 +714,7 @@ def test_kept_paths_through_a_link_into_the_folder_are_refused(
     (root / link).symlink_to(root / target)
 
     with pytest.raises(updater.UpdateError, match="inside routewise/"):
-        updater.refuse(folder, root, ["AGENTS.md", "logs/delegation-misses.jsonl"])
+        updater.refuse(folder, root, ["AGENTS.md", "logs/delegation-misses.jsonl"], VERSION)
 
 
 def test_a_dangling_kept_link_is_not_an_error(tmp_path: Path):
@@ -663,7 +723,9 @@ def test_a_dangling_kept_link_is_not_an_error(tmp_path: Path):
     folder.mkdir(parents=True)
     (root / "logs").symlink_to(tmp_path / "gone")
 
-    updater.refuse(folder, root, ["logs/delegation-misses.jsonl"])  # no refusal, no OSError
+    updater.refuse(
+        folder, root, ["logs/delegation-misses.jsonl"], VERSION
+    )  # no refusal, no OSError
 
 
 def test_an_ignored_ctrl_c_stays_ignored(monkeypatch: pytest.MonkeyPatch):
@@ -709,7 +771,7 @@ def test_a_dangling_link_into_the_folder_is_refused(tmp_path: Path):
     (root / "logs").symlink_to(folder / "not-yet")
 
     with pytest.raises(updater.UpdateError, match="inside routewise/"):
-        updater.refuse(folder, root, ["logs/delegation-misses.jsonl"])
+        updater.refuse(folder, root, ["logs/delegation-misses.jsonl"], VERSION)
 
 
 def test_a_link_loop_on_a_kept_path_is_neither_refused_nor_an_error(tmp_path: Path):
@@ -719,4 +781,4 @@ def test_a_link_loop_on_a_kept_path_is_neither_refused_nor_an_error(tmp_path: Pa
     (root / "a").symlink_to(root / "b")
     (root / "b").symlink_to(root / "a")
 
-    updater.refuse(folder, root, ["a/x"])
+    updater.refuse(folder, root, ["a/x"], VERSION)

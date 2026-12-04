@@ -1582,6 +1582,10 @@ def test_s9_a_real_submodule_runs_with_the_default_root(project: Path, tmp_path:
     assert checked.returncode == 0, checked.stdout + checked.stderr
     assert logged.returncode == 0, logged.stderr
     assert updated.returncode == 2
-    assert "is a clone of the routewise repo; update it with git" in updated.stderr
+    folder = project / "routewise"
+    assert (
+        f"is a git submodule; update it with git: git -C {folder} fetch --tags && "
+        f"git -C {folder} checkout v0.5.0, then routewise/install" in updated.stderr
+    ), updated.stderr
     assert removed.returncode == 0, removed.stderr
     assert not (project / ".claude" / "agents" / "reviewer.md").exists()

@@ -13,12 +13,15 @@ import argparse
 import contextlib
 import os
 import re
+import shlex
 import shutil
 import signal
 import stat
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+
+import paths
 
 URL = "https://github.com/f0t0n/routewise/archive/refs/tags/v{version}.tar.gz"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
@@ -212,11 +215,23 @@ def within(path: Path, folder: Path) -> bool:
     )
 
 
-def refuse(folder: Path, root: Path, kept: list[str]) -> None:
+def checkout_error(folder: Path, version: str) -> UpdateError:
+    """The refusal for a routewise folder that holds `.git`: git updates it, not this command.
+    A submodule of the project (spec R16) gets the git commands for `version`."""
+    if not paths.is_submodule_of_parent(folder):
+        return UpdateError(f"{folder} is a clone of the routewise repo; update it with git")
+    git = f"git -C {shlex.quote(str(folder))}"
+    return UpdateError(
+        f"{folder} is a git submodule; update it with git: {git} fetch --tags && {git} checkout "
+        f"v{version}, then {folder.name}/install, and commit the new submodule commit"
+    )
+
+
+def refuse(folder: Path, root: Path, kept: list[str], version: str) -> None:
     """UpdateError when the swap could lose or misplace a folder, or a project file in `kept`
     (paths from routewise.toml) that lives inside `folder`; runs before any download."""
     if os.path.lexists(folder / ".git"):
-        raise UpdateError(f"{folder} is a clone of the routewise repo; update it with git")
+        raise checkout_error(folder, version)
     if folder.is_symlink():  # the swap would move the link, not the folder it points to
         raise UpdateError(f"{folder} is a symlink; replace it with a copy of the folder")
     if os.path.samefile(folder, root):
@@ -246,7 +261,7 @@ def update(folder: Path, version: str, root: Path, kept: list[str]) -> str:
     """Replace `folder` with release `version` and run its `install` on `root`; return what
     was done. On any failure the old folder comes back and UpdateError is raised. `kept` are
     the project's own paths from routewise.toml, which must not live inside `folder`."""
-    refuse(folder, root, kept)
+    refuse(folder, root, kept, version)
     fresh = folder.with_name(f"{folder.name}.new")
     previous = folder.with_name(f"{folder.name}.old")
     with recorded_interrupts() as presses:

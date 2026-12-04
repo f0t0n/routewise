@@ -7,12 +7,14 @@ Plan: [plan.md](plan.md). Spec: SPEC.md R16, criterion 21.
 **Description:** `lib/update.refuse` takes the asked version; when the folder holds `.git` and `paths.is_submodule_of_parent(folder)` is true, the message is R16's submodule text with `git -C <folder> fetch --tags && git -C <folder> checkout vX.Y.Z`; otherwise 0.5.0's clone text. Refusal, exit code and timing (before any download) do not change.
 
 **Acceptance criteria:**
-- [ ] A real `git submodule add` (skipped without `git`) and a hand-made submodule `.git` file: `update 0.5.1` exits 2 with the exact R16 message naming `v0.5.1`, before any curl call, every file byte-identical.
-- [ ] A folder path with a space is shell-quoted in the message.
-- [ ] A `.git` folder, a worktree `.git` file, a malformed `.git` file and a `.git` symlink keep 0.5.0's clone message.
-- [ ] README "Updating" and `CHANGELOG.md` "Unreleased" say a submodule's refusal names the git commands.
+- [x] A real `git submodule add` (skipped without `git`) and a hand-made submodule `.git` file: `update 0.5.1` exits 2 with the exact R16 message naming `v0.5.1`, before any curl call, every file byte-identical.
+- [x] A folder path with a space is shell-quoted in the message.
+- [x] A `.git` folder, a worktree `.git` file, a malformed `.git` file and a `.git` symlink keep 0.5.0's clone message.
+- [x] README "Updating" and `CHANGELOG.md` "Unreleased" say a submodule's refusal names the git commands.
 
 **Verification:** failing tests first; `uv run pytest tests/test_update.py tests/test_install.py -k "submodule or clone or git"`; mutation: drop the submodule branch, then always take it; `make check`.
+
+Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, a fixed version.
 
 **Dependencies:** none. **Files:** `lib/update.py`, `tests/test_update.py`, `tests/test_install.py`, `README.md`, `CHANGELOG.md`. **Scope:** S.
 

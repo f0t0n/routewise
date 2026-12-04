@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `routewise/update` in a git submodule still refuses, but now says so and gives the `git` commands for the version you asked for (`git -C <folder> fetch --tags && git -C <folder> checkout vX.Y.Z`, then `routewise/install`, then commit the submodule) instead of calling it a clone (spec R16). Any other `.git` keeps the 0.5.0 message.
 - Docs: the README's install and one-time update lines, and the 0.5.0 release notes, quote the curl values (`--proto '=https' --proto-redir '=https'`). Unquoted, zsh (the default shell on macOS) read `=https` as "the path of the command `https`" and stopped the line with `zsh: https not found`. `routewise/update` was never affected: it starts curl without a shell.
 
 ## 0.5.0 (2026-12-04)
