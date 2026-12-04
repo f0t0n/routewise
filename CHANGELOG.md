@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New `routewise/update X.Y.Z` moves a project to another release in one command, as ai-library's `update` does (spec R15). It downloads `vX.Y.Z` from GitHub with `curl` and unpacks it into `routewise.new/`, then swaps it in, keeping the old folder as `routewise.old/`. It then runs the new release's `install`.
+  - If the download fails, nothing changes. If the new install fails, the old folder comes back, and the message says to run `routewise/install` in case the project was left half updated.
+  - It refuses a clone (update with git), a symlinked folder, routewise installed on its own folder, and a leftover `routewise.new/` or `routewise.old/`.
+  - No token is read or sent, since the repo is public.
 - A routewise folder that is a git clone (it holds `.git`) refuses to run `install`, `uninstall` or `bin/miss-log` without `--project`, because the folder above a clone is not a project (spec R15). Before, a bare `./install` in a clone wrote into the folder above it. A git submodule holds `.git` too: there, pass `--project .` from the project root. The home-folder check now also guards the account's home from the password database and, under `sudo`, the invoking user's home. It compares folders as files, and it refuses an empty or relative `$HOME`, which before made the current folder count as home.
 - **Breaking:** `routewise/uninstall` replaces `routewise/install --uninstall`, which now exits 2 as a usage error (spec R15). It removes and keeps the same files as before. Each command has its own `--help`, with examples. `--check` stays on `install` only.
 - `routewise/install` and `routewise/bin/miss-log` are POSIX `sh` scripts that run through one shared `lib/run.sh`, as in ai-library (spec R15). It runs Python 3.11 or newer as `python3`, or, when `python3` is older, through [uv](https://docs.astral.sh/uv/) if you have it (uv may download a Python first, and says so). With neither, it exits 2 with a hint. Python now runs with `-E -s -S`, so `PYTHONPATH`, other `PYTHON*` variables, user site-packages and an active venv's `.pth` files can no longer replace a module routewise imports, and `uv` runs with `--no-config`.

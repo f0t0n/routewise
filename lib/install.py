@@ -1,6 +1,7 @@
-"""routewise/install and routewise/uninstall: set up model routing and delegation in the
-project that holds this folder, or remove what install generated. lib/run.sh runs this file
-with the command first: `install.py <install|uninstall> [args]`.
+"""routewise/install, uninstall and update: set up model routing and delegation in the project
+that holds this folder, remove what install generated, or move to another release
+(lib/update.py). lib/run.sh runs this file with the command first:
+`install.py <install|uninstall|update> [args]`.
 
 Writes the role agents for each harness, the delegation block in the instruction files
 (AGENTS.md by default), an `@AGENTS.md` import block in CLAUDE.md when Claude Code needs one
@@ -22,6 +23,7 @@ from pathlib import Path
 
 import binding
 import files
+import update
 
 import block
 import settings
@@ -66,6 +68,16 @@ rendered from it on every run. Fill in [binding], re-run, then commit what route
 examples:
   routewise/uninstall                 uninstall from the folder that holds routewise/
   routewise/uninstall --project DIR   uninstall from DIR instead
+""",
+    ),
+    "update": (
+        "Replace this routewise folder with release vVERSION and install it. If the download "
+        "or the install fails, the current release stays. Settings in routewise.toml and the "
+        "miss log are kept.",
+        """\
+examples:
+  routewise/update 0.5.0                 update the folder that holds routewise/
+  routewise/update 0.5.0 --project DIR   the same, naming the project root
 """,
     ),
 }
@@ -552,6 +564,8 @@ def parser(command: str) -> argparse.ArgumentParser:
         help="project root (default: the folder that holds routewise/)",
     )
     ap.set_defaults(check=False)
+    if command == "update":
+        ap.add_argument("version", metavar="VERSION", type=update.version_arg, help="X.Y.Z")
     if command == "install":
         ap.add_argument("--check", action="store_true", help="report drift, write nothing")
     return ap
@@ -566,6 +580,8 @@ def run(args: argparse.Namespace, command: str) -> tuple[int, str]:
     holds(root, HOME)
     not_a_repo(root, HOME)
     plain_name(HOME)
+    if command == "update":
+        return 0, f"routewise: {update.update(HOME, args.version, root)}"
     plan = build_plan(root, command == "uninstall")
     writes, removes = changed(plan)
     if args.check:
@@ -577,12 +593,15 @@ def run(args: argparse.Namespace, command: str) -> tuple[int, str]:
 def main(argv: list[str], command: str) -> int:
     """Run `command` with `argv` (lib/run.sh passes the command first); return the exit code."""
     if command not in COMMANDS:
-        print(f"routewise: unknown command {command!r}; run install or uninstall", file=sys.stderr)
+        print(
+            f"routewise: unknown command {command!r}; run install, uninstall or update",
+            file=sys.stderr,
+        )
         return 2
     args = parser(command).parse_args(argv)
     try:
         code, out = run(args, command)
-    except (Fail, RoleError, SettingsError, PathError) as err:
+    except (Fail, RoleError, SettingsError, PathError, update.UpdateError) as err:
         print(f"routewise: {err}", file=sys.stderr)
         return 2
     except (OSError, ValueError, tomllib.TOMLDecodeError, KeyError) as err:

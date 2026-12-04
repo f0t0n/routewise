@@ -46,7 +46,7 @@ Plan: [plan.md](plan.md). Spec: [SPEC.md](../SPEC.md), R15, criterion 20. `make 
 
 - [x] `make check` green; `make self` writes nothing.
 - [x] `reviewer` on Tasks 1–3; `auditor` on Task 3 (S9). Findings fixed or answered under the stopping rule; record below.
-- [ ] Maintainer reviews before Phase 2.
+- [x] Maintainer reviews before Phase 2 (2026-12-04: submodule call left to the agent, kept; ai-library gap written up for its backlog).
 
 **Review record, round 1 (2026-12-04).**
 
@@ -72,9 +72,9 @@ Raised with the maintainer: a git submodule (`.git` file) now needs `--project .
 **Description:** New `update` wrapper and `lib/update.py` (ported from ai-library, no token): `version_arg`; the refusals before any download (`.git` in the folder, a symlinked folder, a self-install root, leftover `routewise.new` / `routewise.old`); `fetch` and `download` into `routewise.new` from `https://github.com/f0t0n/routewise/archive/refs/tags/vX.Y.Z.tar.gz`. A test helper puts a `curl` stub on `PATH` that serves a prepared tarball, fails, or writes nothing. R1: `update` is runtime.
 
 **Acceptance criteria:**
-- [ ] `update 1.2` / `update v0.5.0` / `update 0.5.0x` exit 2 as usage errors.
-- [ ] Each refusal exits 2 with its R15 message before `curl` runs (the stub logs calls), every file byte-identical.
-- [ ] A failing `curl`, an empty stream and a tarball without `install` each remove `routewise.new`, exit 2 with `nothing changed`, every file byte-identical; the stub saw exactly the R15 `curl` arguments and no `Authorization` header.
+- [x] `update 1.2` / `update v0.5.0` / `update 0.5.0x` exit 2 as usage errors.
+- [x] Each refusal exits 2 with its R15 message before `curl` runs (the stub logs calls), every file byte-identical.
+- [x] A failing `curl`, an empty stream and a tarball without `install` each remove `routewise.new`, exit 2 with `nothing changed`, every file byte-identical; the stub saw exactly the R15 `curl` arguments and no `Authorization` header.
 
 **Verification:** `uv run pytest tests/test_update.py tests/test_release.py`; `make check`.
 
@@ -82,12 +82,14 @@ Raised with the maintainer: a git submodule (`.git` file) now needs `--project .
 
 ## Task 5: `routewise/update`: swap, child install, rollback, success
 
+*Built and committed together with Task 4:* a successful update cannot be tested without the swap, and "a failure changes nothing" needs the rollback. The `--project` hint in the rollback message is replaced by the folder's own name, because S9 makes the root always the routewise folder's parent: it holds routewise, and `update` refuses the folder itself. A test checks a project that keeps routewise as `rw/`.
+
 **Description:** `swap`, `run_install` (the new `routewise/install --project <root>` as a child; 126 if it cannot start, 130 on Ctrl-C), `roll_back` (with the `routewise/install` hint, `--project` when the root is not the folder's parent), deleting `routewise.old` on success (a failed delete still succeeds, with a note).
 
 **Acceptance criteria:**
-- [ ] Success: `routewise/` holds the new release, no `.new` / `.old` left, the project equals a fresh install of the new release, output `routewise: updated routewise/ to vX.Y.Z` after the child's own output.
-- [ ] A new install that exits 2, one that exits 1, and one that cannot start each bring the old folder back byte-identical, exit 2, and print the hint; running the hint restores the old release's files.
-- [ ] A failing move (a read-only parent, by a monkeypatched `rename` in a unit test) puts the old folder back, or names `routewise.old` when that fails too.
+- [x] Success: `routewise/` holds the new release, no `.new` / `.old` left, the project equals a fresh install of the new release, output `routewise: updated routewise/ to vX.Y.Z` after the child's own output.
+- [x] A new install that exits 2, one that exits 1, and one that cannot start each bring the old folder back byte-identical, exit 2, and print the hint; running the hint restores the old release's files.
+- [x] A failing move (a read-only parent, by a monkeypatched `rename` in a unit test) puts the old folder back, or names `routewise.old` when that fails too.
 
 **Verification:** `uv run pytest tests/test_update.py`; `make check`.
 

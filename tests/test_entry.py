@@ -32,6 +32,7 @@ RECORDING = '#!/bin/sh\n[ "$4" = -c ] && exit 0\nprintf "%s\\n" "$@" > "$0.args"
 ENTRIES = {
     "install": ("install.py", ["install"], "routewise/install"),
     "uninstall": ("install.py", ["uninstall"], "routewise/uninstall"),
+    "update": ("install.py", ["update"], "routewise/update"),
     "bin/miss-log": ("miss_log.py", [], "miss-log"),
 }
 

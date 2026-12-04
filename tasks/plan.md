@@ -23,13 +23,13 @@ routewise gets ai-library's command set and installer UX: `routewise/install` (k
 - [x] Task 3: root hardening (`.git` without `--project`; home folder as in ai-library)
 
 ### Checkpoint A (after Tasks 1–3)
-- [ ] `make check` green; `make self` shows no drift
-- [ ] `reviewer` on Tasks 1–3, `auditor` on Task 3 (S9); stopping rule
-- [ ] Maintainer reviews before Phase 2
+- [x] `make check` green; `make self` shows no drift
+- [x] `reviewer` on Tasks 1–3, `auditor` on Task 3 (S9); stopping rule
+- [x] Maintainer reviews before Phase 2
 
 ### Phase 2: update
-- [ ] Task 4: `routewise/update`: argument, refusals and download (failure changes nothing)
-- [ ] Task 5: `routewise/update`: swap, child install, rollback, success
+- [x] Task 4: `routewise/update`: argument, refusals and download (failure changes nothing)
+- [x] Task 5: `routewise/update`: swap, child install, rollback, success
 
 ### Checkpoint B (after Tasks 4–5)
 - [ ] `make check` green

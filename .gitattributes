@@ -1,5 +1,5 @@
 # Release archives (GitHub "Source code" downloads, `git archive`) ship only the runtime
-# files: install, uninstall, bin/, lib/, roles/, harness.toml, templates/, spec/ and the four docs
+# files: install, uninstall, update, bin/, lib/, roles/, harness.toml, templates/, spec/ and the four docs
 # (spec R1). Everything below is for developing routewise; tests/test_release.py fails if
 # a tracked file is neither runtime nor listed here.
 
