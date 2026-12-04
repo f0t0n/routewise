@@ -25,7 +25,17 @@ import files
 
 import block
 import settings
-from paths import PathError, holds, inside, label, not_a_repo, plain_name, relative, where
+from paths import (
+    PathError,
+    holds,
+    inside,
+    label,
+    not_a_clone,
+    not_a_repo,
+    plain_name,
+    relative,
+    where,
+)
 from roles import Harness, Role, RoleError, is_generated, read_roles, render
 from settings import Settings, SettingsError
 
@@ -539,7 +549,6 @@ def parser(command: str) -> argparse.ArgumentParser:
     ap.add_argument(
         "--project",
         type=Path,
-        default=HOME.parent,
         help="project root (default: the folder that holds routewise/)",
     )
     if command == "install":
@@ -548,7 +557,9 @@ def parser(command: str) -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace, command: str) -> tuple[int, str]:
-    root = Path(os.path.abspath(args.project))
+    if args.project is None:
+        not_a_clone(HOME)
+    root = Path(os.path.abspath(args.project or HOME.parent))
     if not root.is_dir():
         raise Fail(f"{root} is not a folder")
     holds(root, HOME)

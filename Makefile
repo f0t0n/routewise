@@ -27,8 +27,8 @@ fmt:
 hooks:
 	git config core.hooksPath .githooks
 
-# routewise on its own repo (spec R2). Always --project .: the default project is the
-# folder that holds this one, which here is the folder above the repo.
+# routewise on its own repo (spec R2). Always --project .: in a clone, a bare ./install is
+# refused (spec R15), since its default project would be the folder above the repo.
 self:
 	./install --project .
 

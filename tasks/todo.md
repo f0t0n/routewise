@@ -34,9 +34,9 @@ Plan: [plan.md](plan.md). Spec: [SPEC.md](../SPEC.md), R15, criterion 20. `make 
 **Description:** `lib/paths.py`: `not_a_clone(home, project_given)` refuses a routewise folder holding `.git` when no `--project` was given, with R15's message; called by `lib/install.py` first. `is_home_or_above` checks `$HOME`, the `pwd` home and `$SUDO_USER`'s home, compared with `os.path.samestat`; an empty or relative `$HOME` raises `PathError`. Tests named under S9. The `AGENTS.md` "never run a bare `./install`" line says it is refused now (hand edit above the generated block).
 
 **Acceptance criteria:**
-- [ ] A copy with `.git` refuses `install`, `--check` and `uninstall` without `--project` (exit 2, every file byte-identical); `./install --project .` on it still self-installs.
-- [ ] `$HOME` given through a symlink, or with a trailing `/.`, is still the home folder; `HOME=""` and `HOME=rel` are refused; a `$SUDO_USER` home is guarded (unit test with a faked `pwd` lookup).
-- [ ] Every existing S9 and R12 test is green; `bin/miss-log` tests green.
+- [x] A copy with `.git` refuses `install`, `--check` and `uninstall` without `--project` (exit 2, every file byte-identical); `./install --project .` on it still self-installs.
+- [x] `$HOME` given through a symlink, or with a trailing `/.`, is still the home folder; `HOME=""` and `HOME=rel` are refused; a `$SUDO_USER` home is guarded (unit test with a faked `pwd` lookup).
+- [x] Every existing S9 and R12 test is green; `bin/miss-log` tests green.
 
 **Verification:** `uv run pytest tests/test_install.py -k "s9 or clone or home"`; `make check`.
 

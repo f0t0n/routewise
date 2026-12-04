@@ -26,7 +26,7 @@ make hooks       # once per clone: pre-commit runs make check
 make self        # re-install routewise on this repo after changing roles/, templates/ or harness.toml
 ```
 
-Never run a bare `./install` here: its default project is the folder above this repo. `make self` runs `./install --project .`.
+A bare `./install` here is refused (spec R15): its default project would be the folder above this repo. `make self` runs `./install --project .`.
 
 ## Publishing a release
 

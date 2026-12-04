@@ -1414,3 +1414,69 @@ def test_each_command_has_its_own_help(project: Path, command: str, example: str
     assert result.stdout.startswith(f"usage: routewise/{command} ")
     assert example in result.stdout
     assert "--uninstall" not in result.stdout
+
+
+# --- S9 / R15: a clone is not an installed copy; the home folder as ai-library finds it ------
+
+CLONE = "is a clone of the routewise repo, not an installed copy, so its parent is not a project"
+
+
+@pytest.mark.parametrize("args", [("install",), ("install", "--check"), ("uninstall",)])
+def test_s9_a_clone_refuses_the_default_root(project: Path, args: tuple[str, ...]):
+    (project / "routewise" / ".git").mkdir()
+    before = snapshot(project)
+
+    result = run(project, *args)
+
+    assert result.returncode == 2, result.stdout
+    assert result.stderr == (
+        f"routewise: {project / 'routewise'} {CLONE}; "
+        "pass --project DIR (./install --project . to install on this repo)\n"
+    )
+    assert snapshot(project) == before
+    assert sorted(p.name for p in project.iterdir()) == ["routewise"]
+
+
+def test_s9_a_clone_still_installs_with_an_explicit_project(project: Path):
+    (project / "routewise" / ".git").mkdir()
+
+    into_parent = run(project, "install", "--project", str(project))
+    self_install = run(project, "install", "--project", str(project / "routewise"))
+
+    assert into_parent.returncode == 0, into_parent.stderr
+    assert (project / "AGENTS.md").is_file()
+    assert self_install.returncode == 0, self_install.stderr
+    assert (project / "routewise" / "AGENTS.md").is_file()
+
+
+@pytest.mark.parametrize("spelling", ["link", "dot"])
+def test_s9_home_given_another_way_is_still_the_home_folder(
+    project: Path, tmp_path: Path, spelling: str
+):
+    link = tmp_path / "home-link"
+    link.symlink_to(project, target_is_directory=True)
+    home = {"link": link, "dot": Path(f"{project}/.")}[spelling]
+    before = snapshot(project)
+
+    result = run(project, "install", home=home)
+
+    assert result.returncode == 2
+    assert "is your home folder" in result.stderr
+    assert snapshot(project) == before
+
+
+@pytest.mark.parametrize("value", ["", "relative/home"])
+def test_s9_an_empty_or_relative_home_is_refused(project: Path, value: str):
+    env = {**os.environ, "HOME": value}
+    result = subprocess.run(
+        [str(project / "routewise" / "install")],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=project,
+        env=env,
+    )
+
+    assert result.returncode == 2
+    assert "HOME is empty or not an absolute path; set it to your home folder" in result.stderr
+    assert sorted(p.name for p in project.iterdir()) == ["routewise"]

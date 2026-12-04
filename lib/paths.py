@@ -7,6 +7,7 @@ project.
 """
 
 import os
+import pwd
 from pathlib import Path, PurePosixPath
 
 
@@ -89,19 +90,53 @@ def is_repo(root: Path) -> bool:
     )
 
 
-def is_home_or_above(root: Path) -> bool:
-    """`root` is the user's home folder or a folder above it (compared as typed and resolved)."""
+def home_folders() -> list[Path]:
+    """The user's home folder as `$HOME` says, as the password database says, and, under sudo,
+    the invoking user's (`$SUDO_USER`), as ai-library finds them (spec R15)."""
+    homes: list[Path] = []
+    env = os.environ.get("HOME")
+    if env is not None:
+        if not os.path.isabs(env):
+            raise PathError("HOME is empty or not an absolute path; set it to your home folder")
+        homes.append(Path(env))
     try:
-        user = Path(os.path.abspath(Path.home()))
-    except RuntimeError:  # no home folder can be determined: nothing to protect
-        return False
-    for mine, theirs in (
-        (root, user),
-        (Path(os.path.realpath(root)), Path(os.path.realpath(user))),
-    ):
-        if mine == theirs or mine in theirs.parents:
-            return True
+        account_home = pwd.getpwuid(os.getuid()).pw_dir
+    except KeyError:  # no password entry (a container's arbitrary uid): $HOME alone, if set
+        account_home = ""
+    if account_home:
+        homes.append(Path(account_home))
+    sudo_user = os.environ.get("SUDO_USER", "")
+    try:
+        sudo_home = pwd.getpwnam(sudo_user).pw_dir if sudo_user else ""
+    except KeyError:  # an unknown name: the other homes still apply
+        sudo_home = ""
+    if sudo_home:
+        homes.append(Path(sudo_home))
+    if not homes:
+        raise PathError("cannot find your home folder; set HOME")
+    return homes
+
+
+def is_home_or_above(root: Path) -> bool:
+    """`root` is one of the user's home folders or a folder above one, compared as files
+    (`samestat`), so a symlink, another letter case on macOS or a firmlink is the same folder."""
+    found = os.stat(root)
+    for home in home_folders():
+        real = Path(os.path.realpath(home))
+        for folder in (real, *real.parents):
+            if folder.exists() and os.path.samestat(found, os.stat(folder)):
+                return True
     return False
+
+
+def not_a_clone(home: Path) -> None:
+    """Refuse the default root of a routewise folder that is a git clone (spec R15): that is
+    the repo itself, and the folder above it is not a project."""
+    if os.path.lexists(home / ".git"):
+        raise PathError(
+            f"{home} is a clone of the routewise repo, not an installed copy, so its parent is "
+            "not a project; pass --project DIR (./install --project . to install on this repo)"
+        )
 
 
 def plain_name(home: Path) -> None:

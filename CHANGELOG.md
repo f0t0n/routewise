@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A routewise folder that is a git clone (it holds `.git`) refuses to run `install` or `uninstall` without `--project`, because the folder above a clone is not a project (spec R15). Before, a bare `./install` in a clone wrote into the folder above it. A git submodule holds `.git` too: there, pass `--project .` from the project root. The home-folder check now also guards the account's home from the password database and, under `sudo`, the invoking user's home. It compares folders as files, and it refuses an empty or relative `$HOME`, which before made the current folder count as home.
 - **Breaking:** `routewise/uninstall` replaces `routewise/install --uninstall`, which now exits 2 as a usage error (spec R15). It removes and keeps the same files as before. Each command has its own `--help`, with examples. `--check` stays on `install` only.
 - `routewise/install` and `routewise/bin/miss-log` are POSIX `sh` scripts that run through one shared `lib/run.sh`, as in ai-library (spec R15). It runs Python 3.11 or newer as `python3`, or, when `python3` is older, through [uv](https://docs.astral.sh/uv/) if you have it (uv may download a Python first, and says so). With neither, it exits 2 with a hint. Python now runs with `-E -s`, so `PYTHONPATH`, other `PYTHON*` variables and user site-packages can no longer replace a module routewise imports.
 
