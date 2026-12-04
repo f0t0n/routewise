@@ -23,7 +23,7 @@ From the project root, for a first install (it stops if `routewise/` already exi
 
 ```sh
 v=0.5.0
-mkdir routewise && curl -fsSL --proto =https --proto-redir =https "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise && [ -f routewise/install ] && routewise/install
+mkdir routewise && curl -fsSL --proto '=https' --proto-redir '=https' "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise && [ -f routewise/install ] && routewise/install
 ```
 
 If the download fails, the chain stops before running anything: delete what it left (`rmdir routewise` when it is empty, else `rm -r routewise`) and try again. A `File exists` error from `mkdir` means routewise is already installed: use [`routewise/update`](#updating). From a local clone of this repo, `mkdir routewise && git -C /path/to/routewise archive --format=tar.gz "v$v" | tar -xz -C routewise && [ -f routewise/install ] && routewise/install` does the same without the network. The first run writes `routewise.toml`: review it, fill in its `[binding]` table (who approved and when, and the first miss-log review date), re-run `routewise/install`, commit, and open a new agent session. The same, in detail and with alternatives:
@@ -142,7 +142,7 @@ routewise/update 0.5.0
 
 ```sh
 v=0.5.0
-mkdir routewise.new && curl -fsSL --proto =https --proto-redir =https "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise.new && [ -f routewise.new/install ] && rm -rf routewise && mv routewise.new routewise && routewise/install
+mkdir routewise.new && curl -fsSL --proto '=https' --proto-redir '=https' "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise.new && [ -f routewise.new/install ] && rm -rf routewise && mv routewise.new routewise && routewise/install
 ```
 
 Project choices live outside `routewise/`, in `routewise.toml`, so nothing is lost; `ROUTING-BINDING.md` is rendered again from it, with any new role. When a release ships a newer rules spec, the binding says "approval pending" until you set `approved_rules_version` in `[binding]`. To remove routewise from a project, run `routewise/uninstall`, then delete `routewise/`; `routewise.toml` and the miss log stay until you delete them.

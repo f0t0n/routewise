@@ -5,6 +5,7 @@ ships by design, and a folder marked export-ignore drops everything inside it.
 """
 
 import re
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -86,7 +87,7 @@ def test_the_readme_install_fetches_over_https_only_and_checks_the_unpacked_fold
     """R15: the same curl flags as `update`, and no run of a folder the download left empty."""
     chain = install_block().strip().splitlines()[-1]
 
-    assert "curl -fsSL --proto =https --proto-redir =https " in chain, chain
+    assert "curl -fsSL --proto '=https' --proto-redir '=https' " in chain, chain
     assert chain.endswith(" && [ -f routewise/install ] && routewise/install"), chain
 
 
@@ -153,7 +154,7 @@ def test_the_one_time_update_from_0_4_fetches_over_https_and_checks_before_delet
     chains = [line for line in updating.splitlines() if line.startswith("mkdir routewise.new ")]
 
     assert len(chains) == 1, chains
-    assert "curl -fsSL --proto =https --proto-redir =https " in chains[0]
+    assert "curl -fsSL --proto '=https' --proto-redir '=https' " in chains[0]
     assert "&& [ -f routewise.new/install ] && rm -rf routewise &&" in chains[0]
 
 
@@ -163,3 +164,34 @@ def test_no_doc_says_a_submodule_needs_project_or_loses_its_miss_log():
     for doc in ("README.md", "CHANGELOG.md", "ADOPT.md"):
         text = (HOME / doc).read_text(encoding="utf-8")
         assert [s for s in stale if s in text] == [], doc
+
+
+def pasted_chains() -> list[tuple[str, str]]:
+    """Every copy-paste download line in the README and the release notes, with its file."""
+    found = []
+    for doc in [HOME / "README.md", *sorted((HOME / "tasks").glob("release-*.md"))]:
+        if doc.name < "release-0.5.0.md" and doc.name != "README.md":
+            continue  # older notes are history; 0.5.0 is the first with these flags
+        for line in doc.read_text(encoding="utf-8").splitlines():
+            if line.startswith("mkdir routewise") and "curl " in line:
+                found.append((doc.name, line))
+    return found
+
+
+@pytest.mark.parametrize("shell", ["sh", "bash", "dash", "zsh"])
+def test_the_pasted_download_lines_work_in_every_common_shell(shell: str):
+    """A person pastes these lines into their own shell. zsh turns an unquoted `=https` into the
+    path of a command named `https` and stops the line (found on 0.5.0's release notes)."""
+    if not shutil.which(shell):
+        pytest.skip(f"{shell} is not installed")
+    chains = pasted_chains()
+    assert chains, "no download line found"
+    for doc, line in chains:
+        command = "curl " + line.split("curl ", 1)[1].split(" | ", 1)[0]
+        script = 'curl() { printf "%s\\n" "$@"; }; v=0.5.0; ' + command
+        done = subprocess.run([shell, "-c", script], capture_output=True, text=True, check=False)
+        assert done.returncode == 0, (doc, shell, done.stderr)
+        assert done.stdout.splitlines()[:6] == [
+            *("-fsSL", "--proto", "=https", "--proto-redir", "=https"),
+            "https://github.com/f0t0n/routewise/archive/refs/tags/v0.5.0.tar.gz",
+        ], (doc, shell, done.stdout)

@@ -23,7 +23,7 @@ routewise now has one command per job: `routewise/install`, `routewise/uninstall
 
 ```sh
 v=0.5.0
-mkdir routewise.new && curl -fsSL --proto =https --proto-redir =https "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise.new && [ -f routewise.new/install ] && rm -rf routewise && mv routewise.new routewise && routewise/install
+mkdir routewise.new && curl -fsSL --proto '=https' --proto-redir '=https' "https://github.com/f0t0n/routewise/archive/refs/tags/v$v.tar.gz" | tar -xz --strip-components=1 -C routewise.new && [ -f routewise.new/install ] && rm -rf routewise && mv routewise.new routewise && routewise/install
 ```
 
 If the chain stops (a failed download leaves an empty `routewise.new/`), delete `routewise.new/` and run it again. The install should print `routewise: nothing to change`: no generated file differs from 0.4.0's. Commit `routewise/`. No new agent session is needed. If a script or CI job of yours calls `routewise/install --uninstall`, change it to `routewise/uninstall`.
