@@ -119,6 +119,13 @@ def test_install_and_uninstall_write_exactly_what_0_4_0_wrote(project: Path, tmp
     by this tree, holds the same bytes after install and after uninstall."""
     if not (HOME / ".git").exists():
         pytest.skip("not a git checkout (for example an extracted archive)")
+    tagged = subprocess.run(
+        ["git", "-C", str(HOME), "rev-parse", "-q", "--verify", "v0.4.0"],
+        capture_output=True,
+        check=False,
+    )
+    if tagged.returncode != 0:
+        pytest.skip("no v0.4.0 tag in this clone (git fetch --tags)")
     old = tmp_path / "old"
     (old / "routewise").mkdir(parents=True)
     archive = subprocess.run(

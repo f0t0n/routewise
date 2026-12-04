@@ -83,7 +83,12 @@ def download(version: str, target: Path) -> None:
     shipped = (target / "install").is_file() and (target / "lib" / "run.sh").is_file()
     if not fetched or not shipped:
         shutil.rmtree(target, ignore_errors=True)
-        what = "has no install script" if fetched else "could not be downloaded"
+        what = (
+            "is not a release update can install (it has no install or lib/run.sh; update "
+            "needs 0.5.0 or newer)"
+            if fetched
+            else "could not be downloaded"
+        )
         raise UpdateError(f"v{version} {what} ({url}); nothing changed")
     try:
         odd = first_special(target)

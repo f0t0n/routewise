@@ -262,7 +262,12 @@ def test_a_download_cut_short_changes_nothing(old: SimpleNamespace):
 def test_a_release_without_install_changes_nothing(old: SimpleNamespace):
     (old.release / "install").unlink()
 
-    download_fails(old, f"v{VERSION} has no install script", STUB_TARBALL=str(pack(old.release)))
+    download_fails(
+        old,
+        f"v{VERSION} is not a release update can install (it has no install or lib/run.sh; "
+        "update needs 0.5.0 or newer)",
+        STUB_TARBALL=str(pack(old.release)),
+    )
 
 
 # --- a failed install of the new release brings the old one back --------------------------
@@ -473,7 +478,12 @@ def test_a_missing_curl_or_tar_changes_nothing(old: SimpleNamespace, missing: st
 def test_a_release_without_its_lib_changes_nothing(old: SimpleNamespace):
     shutil.rmtree(old.release / "lib")
 
-    download_fails(old, f"v{VERSION} has no install script", STUB_TARBALL=str(pack(old.release)))
+    download_fails(
+        old,
+        f"v{VERSION} is not a release update can install (it has no install or lib/run.sh; "
+        "update needs 0.5.0 or newer)",
+        STUB_TARBALL=str(pack(old.release)),
+    )
 
 
 @pytest.mark.parametrize(
