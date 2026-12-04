@@ -74,3 +74,16 @@ def test_no_home_at_all_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
 def test_the_real_pwd_module_is_used_by_default():
     assert paths.pwd is pwd
     assert os.path.isabs(pwd.getpwuid(os.getuid()).pw_dir)
+
+
+def test_folders_above_home_as_written_are_guarded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    # HOME=<tmp>/users/me is a link to <tmp>/real/me: <tmp>/users is above HOME as written
+    (tmp_path / "real" / "me").mkdir(parents=True)
+    (tmp_path / "users").mkdir()
+    (tmp_path / "users" / "me").symlink_to(tmp_path / "real" / "me", target_is_directory=True)
+    monkeypatch.setattr(paths, "pwd", account({}, str(tmp_path / "real" / "me")))
+    monkeypatch.setenv("HOME", str(tmp_path / "users" / "me"))
+    monkeypatch.delenv("SUDO_USER", raising=False)
+
+    assert paths.is_home_or_above(tmp_path / "users")
+    assert paths.is_home_or_above(tmp_path / "real")

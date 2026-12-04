@@ -1480,3 +1480,52 @@ def test_s9_an_empty_or_relative_home_is_refused(project: Path, value: str):
     assert result.returncode == 2
     assert "HOME is empty or not an absolute path; set it to your home folder" in result.stderr
     assert sorted(p.name for p in project.iterdir()) == ["routewise"]
+
+
+def test_s9_a_dangling_git_link_still_marks_a_clone(project: Path, tmp_path: Path):
+    (project / "routewise" / ".git").symlink_to(tmp_path / "gone")
+    before = snapshot(project)
+
+    result = run(project, "install")
+
+    assert result.returncode == 2
+    assert CLONE in result.stderr
+    assert snapshot(project) == before
+
+
+def test_s9_the_home_folder_reached_through_a_symlink_is_refused(project: Path, tmp_path: Path):
+    # the project is reached as `<tmp>/link`, while HOME names its real folder `<tmp>/app`
+    link = tmp_path / "link"
+    link.symlink_to(project, target_is_directory=True)
+    before = snapshot(project)
+
+    result = run(link, "install", home=project)
+
+    assert result.returncode == 2
+    assert "is your home folder" in result.stderr
+    assert snapshot(project) == before
+
+
+def test_s9_miss_log_in_a_clone_refuses_the_default_root(project: Path):
+    (project / "routewise" / ".git").mkdir()
+    before = snapshot(project)
+
+    result = run(
+        project,
+        "bin/miss-log",
+        "add",
+        "--mode",
+        "dev",
+        "--role",
+        "reviewer",
+        "--task",
+        "review",
+        "--what",
+        "missed a check",
+    )
+    explicit = run(project, "bin/miss-log", "--project", str(project), "report")
+
+    assert result.returncode == 2
+    assert CLONE in result.stderr
+    assert snapshot(project) == before
+    assert explicit.returncode == 0, explicit.stderr

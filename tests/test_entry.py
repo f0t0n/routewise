@@ -24,9 +24,9 @@ SHELLS = [
 # Variables that change how Python or the shell behaves; dropped so the tests see the defaults.
 OUTER_STATE = ("PYTHON", "UV_", "VIRTUAL_ENV", "ENV", "BASH_ENV", "ZDOTDIR", "CDPATH", "COVERAGE")
 CLEAN_ENV = {key: value for key, value in os.environ.items() if not key.startswith(OUTER_STATE)}
-# A `python3` or `uv` stub: passes the version check (`python3 -E -s -c ...`) and records the
+# A `python3` or `uv` stub: passes the version check (`python3 -E -s -S -c ...`) and records the
 # arguments of any other call.
-RECORDING = '#!/bin/sh\n[ "$3" = -c ] && exit 0\nprintf "%s\\n" "$@" > "$0.args"\n'
+RECORDING = '#!/bin/sh\n[ "$4" = -c ] && exit 0\nprintf "%s\\n" "$@" > "$0.args"\n'
 # entry script (relative to routewise/): its Python module, the arguments run.sh passes on,
 # and the name its --help shows
 ENTRIES = {
@@ -41,9 +41,9 @@ def python_stub(version: tuple[int, int, int]) -> str:
     return (
         f"#!{sys.executable}\n"
         "import sys, types\n"
-        "if sys.argv[3:4] == ['-c']:\n"
+        "if sys.argv[4:5] == ['-c']:\n"
         f"    sys.modules['sys'] = types.SimpleNamespace(version_info={version!r}, exit=sys.exit)\n"
-        "    exec(sys.argv[4])\n"
+        "    exec(sys.argv[5])\n"
         "with open(sys.argv[0] + '.args', 'w') as out:\n"
         "    out.write(''.join(arg + chr(10) for arg in sys.argv[1:]))\n"
     )
@@ -150,7 +150,7 @@ def test_python3_runs_the_module_isolated_and_without_bytecode(
     assert done.returncode == 0, done.stderr
     args = (tmp_path / "stubs" / "python3.args").read_text(encoding="utf-8").splitlines()
     script = str(project / "routewise" / "lib" / module)
-    assert args == ["-E", "-s", "-B", script, *passed, "--help"]
+    assert args == ["-E", "-s", "-S", "-B", script, *passed, "--help"]
 
 
 @pytest.mark.parametrize("entry", ENTRIES)
@@ -164,7 +164,8 @@ def test_an_old_python3_falls_back_to_uv(entry: str, project: Path, tmp_path: Pa
     args = (tmp_path / "stubs" / "uv.args").read_text(encoding="utf-8").splitlines()
     script = str(project / "routewise" / "lib" / module)
     assert args == [
-        *("run", "--no-project", "--python", ">=3.11", "python", "-E", "-s", "-B"),
+        *("run", "--no-project", "--no-config", "--python", ">=3.11"),
+        *("python", "-E", "-s", "-S", "-B"),
         *(script, *passed, "--help"),
     ]
     assert "routewise: no python3 3.11+; running with uv (it may download a Python)" in done.stderr

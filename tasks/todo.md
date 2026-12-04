@@ -44,9 +44,28 @@ Plan: [plan.md](plan.md). Spec: [SPEC.md](../SPEC.md), R15, criterion 20. `make 
 
 ## Checkpoint A: after Tasks 1–3
 
-- [ ] `make check` green; `make self` writes nothing.
-- [ ] `reviewer` on Tasks 1–3; `auditor` on Task 3 (S9). Findings fixed or answered under the stopping rule; record in this file.
+- [x] `make check` green; `make self` writes nothing.
+- [x] `reviewer` on Tasks 1–3; `auditor` on Task 3 (S9). Findings fixed or answered under the stopping rule; record below.
 - [ ] Maintainer reviews before Phase 2.
+
+**Review record, round 1 (2026-12-04).**
+
+`reviewer`: approved, with no Critical or Required findings.
+- Mutations: M1 (no `shift` for miss-log), M2 (inverted clone check) and M3 (no parents walk) are killed.
+- M2b (`exists` for `lexists`) and M3b (`==` for `samestat`) survived. Two tests were added and both mutants are now killed: a dangling `.git` link, and the home folder reached through a symlink.
+- Optional 2 (`set_defaults(check=False)`), Optional 3 (a comment on the `shift` in `run.sh`) and the Nit (rename `command` to `cmd`) are done.
+- Optional 1 is answered: an `OSError` from `os.stat` is already caught by `main` in both `install.py` and `miss_log.py` (`routewise: cannot read or write a file`, exit 2).
+
+`auditor`: no Critical or Required findings. Fixed, each with a test:
+- **1:** `bin/miss-log` without `--project` in a clone wrote to the clone's parent. It now refuses the same way, as R15 "Root" states without a limit.
+- **2:** the launch gains `-S`, so no `.pth` file or `sitecustomize` of an active venv runs, and `uv` gains `--no-config`.
+- **3:** the folders above `$HOME` as written are guarded too, not only those above its real target.
+
+Answered as known limits (the 0.4.0 release had them too, and the spec names `sudo` only):
+- **4:** `doas`, `su -c` and `pkexec` leave the invoking user's home unguarded.
+- **5:** a routewise folder placed at `~/.claude/routewise` makes `~/.claude` the project.
+
+Raised with the maintainer: a git submodule (`.git` file) now needs `--project .`.
 
 ## Task 4: `routewise/update`: argument, refusals and download
 

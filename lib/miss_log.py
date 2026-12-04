@@ -20,7 +20,7 @@ import files
 
 import privacy
 import settings
-from paths import PathError, holds, inside, where
+from paths import PathError, holds, inside, not_a_clone, where
 from roles import RoleError, read_roles
 from settings import SettingsError
 
@@ -127,7 +127,6 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--project",
         type=Path,
-        default=HOME.parent,
         help="project root (default: the folder that holds routewise/)",
     )
     sub = ap.add_subparsers(dest="command", required=True)
@@ -141,7 +140,9 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> str:
-    root = Path(os.path.abspath(args.project))
+    if args.project is None:
+        not_a_clone(HOME)
+    root = Path(os.path.abspath(args.project or HOME.parent))
     holds(root, HOME)
     path = log_path(root)
     if args.command == "add":

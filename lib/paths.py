@@ -122,8 +122,8 @@ def is_home_or_above(root: Path) -> bool:
     (`samestat`), so a symlink, another letter case on macOS or a firmlink is the same folder."""
     found = os.stat(root)
     for home in home_folders():
-        real = Path(os.path.realpath(home))
-        for folder in (real, *real.parents):
+        written, real = Path(os.path.abspath(home)), Path(os.path.realpath(home))
+        for folder in (written, *written.parents, real, *real.parents):
             if folder.exists() and os.path.samestat(found, os.stat(folder)):
                 return True
     return False

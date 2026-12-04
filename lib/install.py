@@ -551,6 +551,7 @@ def parser(command: str) -> argparse.ArgumentParser:
         type=Path,
         help="project root (default: the folder that holds routewise/)",
     )
+    ap.set_defaults(check=False)
     if command == "install":
         ap.add_argument("--check", action="store_true", help="report drift, write nothing")
     return ap
@@ -567,7 +568,7 @@ def run(args: argparse.Namespace, command: str) -> tuple[int, str]:
     plain_name(HOME)
     plan = build_plan(root, command == "uninstall")
     writes, removes = changed(plan)
-    if getattr(args, "check", False):
+    if args.check:
         return (1 if writes or removes else 0), report(plan, writes, removes, "drift")
     apply(plan, writes, removes)
     return 0, report(plan, writes, removes, "write")
