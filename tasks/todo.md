@@ -205,4 +205,32 @@ The manual says the same: "Protocols denied by --proto are not overridden by [--
 - [x] `git archive HEAD` holds `install`, `uninstall`, `update`, `lib/run.sh`; nothing else new.
 - [x] `reviewer` on the doc diff. Round 1 (d594381): Required 1, submodule: agents' generated `miss-log add` has no `--project`, so a submodule refuses it (decision 7). Answered in README and CHANGELOG (prefer the release archive); relaxing the rule for submodules is left to the maintainer. Required 2, SPEC R15 prose out of step with the code (`-S`, `--no-config`, `--proto` flags, `lib/run.sh` and S5 checks, the kept-file refusal, rollback hint without `--project`): fixed. Required 3, `AGENTS.md` "bash wrappers": fixed. Optional 4 (self-install refusal, `.git` refuses `update` even with `--project`), 5 (update needs a 0.5.0+ target), 6 (one-time chain has no checks), 7 (`File exists` wording): fixed in README. Nit 8 (SPEC test strategy): fixed. Mutation: the one-time chain had no test; `test_the_one_time_update_from_0_4_fetches_over_https_and_checks_before_deleting` added and killed by removing its guard.
 - [x] Round 2 (9247884, scoped to the round-1 fixes): no Critical or Required; approved. Optional 1, a 0.4.x target got "has no install script": the message now says `is not a release update can install (it has no install or lib/run.sh; update needs 0.5.0 or newer)` (tests first; SPEC and CHANGELOG say so). Optional 2: the 0.4.0 parity test skips in a clone without the tag. Optional 4: README names both fragments. Optional 3 and the Nit (parity test scope, text-level chain test): answered, kept as they are. Mutations 2 and 3 (guard, `--proto-redir` dropped from the one-time chain) both fail the chain test. Checkpoint C closed.
+
+## Task 7: a submodule runs with the default root
+
+**Description:** `paths.not_a_clone(home)` keeps refusing any `.git` except a submodule of `home.parent`: `home/.git` a regular file (lstat), at most 4 KiB, exactly one line `gitdir: <path>` (UTF-8, trailing newline allowed); `<path>` resolved from `home` (relative or absolute) with `os.path.realpath`; the root's git dir is `home.parent/.git` if a folder, else the `gitdir:` of that file read by the same parser (no further hops); accept only when the resolved gitdir is strictly inside `realpath(rootgit)/modules`, compared by path parts after realpath (not by string prefix). Any read or parse error refuses with the clone message. `update.refuse` is unchanged.
+
+**Acceptance criteria:**
+- [ ] A real `git submodule add` of a routewise copy at a project root: `routewise/install`, `routewise/bin/miss-log add`, `routewise/install --check` and `routewise/uninstall` run with no `--project` (skipped when `git` is missing); `routewise/update` still refuses.
+- [ ] Hand-made cases refused with the clone message and nothing written: worktree gitdir, gitdir outside `modules/`, gitdir equal to `modules/`, `modules/../x` escape, symlinked `.git`, empty, two-line, oversized, non-UTF-8 and unreadable `.git` file, root without `.git`, `.git` folder (as before). Accepted: root `.git` as a file whose gitdir holds `modules/routewise`.
+- [ ] Mutants: drop the `modules` part, compare with string `startswith`, follow a `.git` symlink: each fails a test.
+
+**Verification:** `uv run pytest tests/test_paths.py tests/test_install.py -k "clone or submodule"`; `make check`.
+
+**Dependencies:** Checkpoint C. **Files:** `lib/paths.py`, `tests/test_paths.py`, `tests/test_install.py`. **Scope:** S.
+
+## Task 8: submodule docs
+
+**Description:** README: the submodule note says it runs as usual (update with git); Safety's `.git` bullet names the submodule exception. CHANGELOG: replace the submodule sentence and the "agents' miss-log calls are refused" limit. SPEC: decision 7 fold-in already written in Define; `(draft, awaiting approval)` dropped once approved. ai-library backlog text for the maintainer.
+
+**Acceptance criteria:**
+- [ ] No doc says a submodule needs `--project` or that its miss-log calls are refused.
+- [ ] `make check` green.
+
+**Dependencies:** Task 7. **Files:** `README.md`, `CHANGELOG.md`, `SPEC.md`. **Scope:** XS.
+
+## Checkpoint D
+
+- [ ] `auditor` on Tasks 7–8 (S9); `reviewer` on the doc diff; stopping rule.
+
 - [ ] Ship (on the maintainer's go): 0.5.0 in `pyproject.toml` and the README, dated CHANGELOG, `tasks/release-0.5.0.md` checked by `reviewer`, local tag on request, publish commands; then the live check after the push.

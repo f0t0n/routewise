@@ -40,8 +40,16 @@ routewise gets ai-library's command set and installer UX: `routewise/install` (k
 - [x] Task 6: README, ADOPT.md, AGENTS.md, CHANGELOG, SPEC fold-in, R4 test for `update`
 
 ### Checkpoint C: complete
-- [ ] Criterion 20 met item by item; `make check` green; `git archive HEAD` holds `uninstall` and `update`
-- [ ] `reviewer` on the doc diff
+- [x] Criterion 20 met item by item; `make check` green; `git archive HEAD` holds `uninstall` and `update`
+- [x] `reviewer` on the doc diff
+### Phase 4: submodule (decision 7 reversed, 2026-12-04)
+- [ ] Task 7: `paths.not_a_clone` accepts a submodule of the folder above; tests, including a real `git submodule add`
+- [ ] Task 8: README, CHANGELOG, SPEC decision 7 fold-in; release notes mention it
+
+### Checkpoint D
+- [ ] `make check` green; `auditor` on Tasks 7–8 (S9); `reviewer` on the doc diff; stopping rule
+
+### Ship
 - [ ] Ship: version 0.5.0, dated CHANGELOG, `tasks/release-0.5.0.md` (with the one-time old chain from 0.4.x) checked by `reviewer`, tag on request, publish commands for the maintainer; after the push, a live check by hand: a 0.4.0 project moved to 0.5.0 with the old chain, then `routewise/update 0.5.0` on it
 
 ## Risks and mitigations
@@ -56,5 +64,7 @@ routewise gets ai-library's command set and installer UX: `routewise/install` (k
 | Older projects (0.4.x) cannot reach `update` | Low | The release notes give the old chain once; the README note says so. |
 
 ## Open questions
+
+- Decision 7 reversal: a submodule below the project root (`deep/routewise`) stays refused without `--project`, as routewise must sit at the root (S9). Decided 2026-12-04: kept out.
 
 None: all six R15 questions were answered on 2026-12-04.
