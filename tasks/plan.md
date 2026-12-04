@@ -17,7 +17,7 @@ Three small changes after 0.5.0: the release archive carries the zsh-safe README
 ### Phase 1
 - [x] Task 1: `update` in a submodule names the git commands (R16 bullet 2)
 - [x] Task 2: the README in the release archive is zsh-safe (R16 bullet 1)
-- [ ] Task 3: host steps as a script in `AGENTS.md`; `/tmp/` in `.gitignore` (R16 bullet 3)
+- [x] Task 3: host steps as a script in `AGENTS.md`; `/tmp/` in `.gitignore` (R16 bullet 3)
 
 ### Checkpoint A (after Tasks 1–3)
 - [ ] `make check` green; `make self` no drift

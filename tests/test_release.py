@@ -224,3 +224,9 @@ def test_the_released_readme_works_in_every_common_shell(shell: str):
     chains = archived_readme()
     assert not [line for _, line in chains if "--proto =https" in line], chains
     check_in_shell(shell, chains)
+
+
+def test_tmp_is_ignored_in_every_clone():
+    """Host scripts and their logs live in tmp/ (spec R16); the root .gitignore must say so, since
+    a tmp/.gitignore of its own is not in a fresh clone."""
+    assert "/tmp/" in (HOME / ".gitignore").read_text(encoding="utf-8").splitlines()

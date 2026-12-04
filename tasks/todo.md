@@ -34,9 +34,9 @@ Mutations, all killed: never the submodule branch, always it, no `shlex.quote`, 
 **Description:** `AGENTS.md` Workflow step 6 and "Publishing a release" say the agent writes `tmp/publish-<v>.sh` (POSIX `sh`, `chmod +x`, shellcheck, each command, output and exit code to `tmp/output.txt`, PASS/FAIL and a summary, non-zero on failure, cleanup on exit), says what it does, the maintainer runs it, the agent reads the log; same for any host-only step. The command list stays as what the script runs. Root `.gitignore` gains `/tmp/`.
 
 **Acceptance criteria:**
-- [ ] `AGENTS.md` says the above; the delegation block (generated) is untouched.
-- [ ] A test fails when `.gitignore` lacks `/tmp/`.
-- [ ] `SPEC.md` Ship row matches (the agent hands over the publish script).
+- [x] `AGENTS.md` says the above; the delegation block (generated) is untouched.
+- [x] A test fails when `.gitignore` lacks `/tmp/`.
+- [x] `SPEC.md` Ship row matches (the agent hands over the publish script).
 
 **Verification:** `make check` (no `make self` drift).
 

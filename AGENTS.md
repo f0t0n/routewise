@@ -13,7 +13,7 @@ Follow the [agent-skills](https://github.com/addyosmani/agent-skills) lifecycle 
 3. **Build** (`/build`, `incremental-implementation` + `test-driven-development`): one task at a time, failing test first, `make check` green, one commit per task.
 4. **Verify** (`/test`): `make check` on the whole change; harness facts by a live run recorded in `spec/SPEC-model-routing.md` section 13.
 5. **Review** (`/review`, `code-review-and-quality`): delegate to the `reviewer` subagent, and to `auditor` for anything touching safety rules S1–S9; fix or answer every finding. Stop when a round leaves no open Critical or Required finding in scope: Optional findings, Nits and gaps the last release also had are answered in the review record; for the miss-log privacy filter they are known limits, not follow-up work, unless the maintainer asks (SPEC.md, stopping rule).
-6. **Ship** (`/ship`, `shipping-and-launch`): version, `CHANGELOG.md`, release archive contents checked; tag locally when asked; the maintainer pushes commits and tags and publishes the release from the host. **No version ships without its changelog:** releases are published openly on GitHub, so every release has a dated `CHANGELOG.md` section and release notes drafted in `tasks/release-<version>.md` (for users: what changed and how to update), checked by `reviewer` against the code. **Every release ends with the publish steps:** after the local tag, give the maintainer the commands in "Publishing a release" below, filled in for that version, ready to paste.
+6. **Ship** (`/ship`, `shipping-and-launch`): version, `CHANGELOG.md`, release archive contents checked; tag locally when asked; the maintainer pushes commits and tags and publishes the release from the host. **No version ships without its changelog:** releases are published openly on GitHub, so every release has a dated `CHANGELOG.md` section and release notes drafted in `tasks/release-<version>.md` (for users: what changed and how to update), checked by `reviewer` against the code. **Every release ends with the publish script:** after the local tag, write `tmp/publish-<version>.sh` as "Publishing a release" below says, say in a few lines what it does, and read `tmp/output.txt` once the maintainer has run it.
 
 ## Commands
 
@@ -30,16 +30,26 @@ A bare `./install` here is refused (spec R15): its default project would be the 
 
 ## Publishing a release
 
-The agent never pushes (no credentials in the sandbox). After Ship it hands the maintainer these steps, with `<v>` filled in; the maintainer runs them on the host from the repo root:
+The agent never pushes (no credentials in the sandbox), and the maintainer does not paste commands one by one: after Ship the agent writes one script, `tmp/publish-<v>.sh`, and the maintainer runs it on the host from the repo root (spec R16). It runs these steps, with `<v>` filled in:
 
 ```sh
 git push origin main          # the release commits
 git push origin v<v>          # the annotated tag; GitHub then serves the archive the README installs
 gh release create v<v> --verify-tag --title "routewise <v>" --notes-file tasks/release-<v>.md
-gh release view v<v> --web    # check the page and its "Source code" downloads
+curl -fsSI https://github.com/f0t0n/routewise/archive/refs/tags/v<v>.tar.gz   # 302 or 200
 ```
 
-Without `gh`: GitHub, Releases, "Draft a new release", choose tag `v<v>`, title `routewise <v>`, paste `tasks/release-<v>.md` as the description, publish. Then check that the README's install command fetches the new version: `curl -fsSI https://github.com/f0t0n/routewise/archive/refs/tags/v<v>.tar.gz` answers 302 or 200.
+then a live check of the published release in a throwaway project (the README's install line, `routewise/update <v>` from the previous release, in zsh, the macOS default). The script:
+
+- is POSIX `sh`, passes shellcheck and is made executable (`chmod +x`; without it zsh says "permission denied");
+- checks first that `main` is clean and that only the expected commits are ahead of `origin/main`;
+- appends each command, its output and its exit code to `tmp/output.txt` (emptied at the start), prints PASS or FAIL per step and a summary, and exits non-zero on any failure;
+- reads GitHub through `gh api` rather than `raw.githubusercontent.com`, which may serve a cached copy;
+- removes every temporary folder on exit, Ctrl-C included (`trap`).
+
+The agent runs in the sandbox what can run there first, asks before handing over a script that pushes, and reads `tmp/output.txt` once the maintainer says it ran. Any other step only the host can do (a live check, a release-notes edit) comes the same way. `tmp/` is ignored by `.gitignore`.
+
+Without `gh`: GitHub, Releases, "Draft a new release", choose tag `v<v>`, title `routewise <v>`, paste `tasks/release-<v>.md` as the description, publish.
 
 ## Where things are
 
